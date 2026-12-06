@@ -1,0 +1,1318 @@
+import React, { Suspense, useEffect, useRef, useState } from 'react';
+import { Canvas } from '@react-three/fiber';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import Lenis from 'lenis';
+import {
+  ArrowUpRight,
+  Flame,
+  Radio,
+  Printer,
+  Download,
+  AlertCircle,
+  Search,
+  Scissors,
+  QrCode,
+} from 'lucide-react';
+import { UpsideDownWorld } from './components/canvas/UpsideDownWorld';
+import { ClassifiedHUD } from './components/ui/ClassifiedHUD';
+import { EventCaseFileModal, RulebookModal } from './components/ui/DossierModals';
+import { SYMPOSIUM_CONFIG, SymposiumEvent } from './data/af2k27Data';
+import { scrollState } from './store/scrollStore';
+import { soundEngine } from './utils/soundEngine';
+
+gsap.registerPlugin(ScrollTrigger);
+
+class ThermalPrinterAudio {
+  private ctx: AudioContext | null = null;
+
+  private init() {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      this.ctx = new AudioCtx();
+    }
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume();
+    }
+  }
+
+  playPrinterFeed() {
+    this.init();
+    if (!this.ctx) return;
+
+    const duration = 1.8;
+    const bufferSize = this.ctx.sampleRate * duration;
+    const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+
+    for (let i = 0; i < bufferSize; i++) {
+      const noise = Math.random() * 2 - 1;
+      const pulse = Math.sin(i * 0.08) > 0.6 ? 1 : 0;
+      data[i] = noise * 0.15 * pulse;
+    }
+
+    const noiseNode = this.ctx.createBufferSource();
+    noiseNode.buffer = buffer;
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = 1200;
+
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.3, this.ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + duration);
+
+    noiseNode.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.ctx.destination);
+
+    noiseNode.start();
+  }
+
+  playPaperTear() {
+    this.init();
+    if (!this.ctx) return;
+
+    const duration = 0.35;
+    const bufferSize = this.ctx.sampleRate * duration;
+    const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+
+    for (let i = 0; i < bufferSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (this.ctx.sampleRate * 0.08));
+    }
+
+    const source = this.ctx.createBufferSource();
+    source.buffer = buffer;
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'highpass';
+    filter.frequency.value = 2500;
+
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.5, this.ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + duration);
+
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.ctx.destination);
+
+    source.start();
+  }
+}
+
+const printerAudio = new ThermalPrinterAudio();
+
+interface RegistrationRecord {
+  passCode: string;
+  name: string;
+  college: string;
+  department: string;
+  year: string;
+  email: string;
+  regType: 'individual' | 'team';
+  paymentMode: 'online' | 'onspot';
+  paymentStatus: 'COMPLETED' | 'PENDING_ONSPOT';
+  selectedEvents: string[];
+  registeredAt: string;
+}
+
+const MOCK_REGISTRATION_DB: Record<string, RegistrationRecord> = {
+  'HK-2K27-101': {
+    passCode: 'HK-2K27-101',
+    name: 'Dustin Henderson',
+    college: 'Bishop Heber College',
+    department: 'Data Science',
+    year: 'UG III',
+    email: 'dustin@hawkins.edu',
+    regType: 'team',
+    paymentMode: 'online',
+    paymentStatus: 'COMPLETED',
+    selectedEvents: ['Project Incognito (Flagship)'],
+    registeredAt: '2027-02-10',
+  },
+};
+
+const normalizeString = (str: string): string => {
+  return str.trim().toLowerCase().replace(/\s+/g, ' ');
+};
+
+export function App() {
+  const [selectedEvent, setSelectedEvent] = useState<SymposiumEvent | null>(null);
+  const [rulebookOpen, setRulebookOpen] = useState(false);
+  const [filterCategory, setFilterCategory] = useState<'ALL' | 'TECHNICAL' | 'NON-TECHNICAL'>('ALL');
+
+  const [operativeName, setOperativeName] = useState('');
+  const [operativeCollege, setOperativeCollege] = useState('');
+  const [operativeDepartment, setOperativeDepartment] = useState('');
+  const [operativeYear, setOperativeYear] = useState('UG I');
+  const [operativeEmail, setOperativeEmail] = useState('');
+  const [regType, setRegType] = useState<'individual' | 'team'>('individual');
+  const [paymentMode, setPaymentMode] = useState<'online' | 'onspot'>('online');
+  const [selectedEvents, setSelectedEvents] = useState<string[]>([]);
+
+  const [referralIdInput, setReferralIdInput] = useState('');
+  const [lookupMessage, setLookupMessage] = useState<string | null>(null);
+
+  const [isPrinting, setIsPrinting] = useState(false);
+  const [paperEjected, setPaperEjected] = useState(false);
+  const [paperTorn, setPaperTorn] = useState(false);
+  const [currentPass, setCurrentPass] = useState<RegistrationRecord | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [backgroundMusicOn, setBackgroundMusicOn] = useState(false);
+  const [backgroundMuted, setBackgroundMuted] = useState(false);
+
+  const cursorDotRef = useRef<HTMLDivElement>(null);
+  const cursorRingRef = useRef<HTMLDivElement>(null);
+  const lenisRef = useRef<Lenis | null>(null);
+
+  const printerChassisRef = useRef<HTMLDivElement>(null);
+  const receiptPaperRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    scrollState.reducedMotion = mediaQuery.matches;
+
+    const lenis = new Lenis({
+      duration: 1.25,
+      easing: (t: number) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+      smoothWheel: true,
+    });
+    lenisRef.current = lenis;
+
+    lenis.on('scroll', ({ progress, velocity }: { progress: number; velocity: number }) => {
+      scrollState.progress = progress;
+      scrollState.velocity = velocity;
+
+      if (progress < 0.13) scrollState.activeScene = 1;
+      else if (progress < 0.27) scrollState.activeScene = 2;
+      else if (progress < 0.42) scrollState.activeScene = 3;
+      else if (progress < 0.57) scrollState.activeScene = 4;
+      else if (progress < 0.77) scrollState.activeScene = 5;
+      else if (progress < 0.90) scrollState.activeScene = 6;
+      else scrollState.activeScene = 7;
+
+      ScrollTrigger.update();
+    });
+
+    let rafId: number;
+    const raf = (time: number) => {
+      lenis.raf(time);
+      rafId = requestAnimationFrame(raf);
+    };
+    rafId = requestAnimationFrame(raf);
+
+    const handlePointerMove = (e: MouseEvent) => {
+      const nx = (e.clientX / window.innerWidth) * 2 - 1;
+      const ny = -(e.clientY / window.innerHeight) * 2 + 1;
+      scrollState.pointerX = nx;
+      scrollState.pointerY = ny;
+
+      if (cursorDotRef.current && cursorRingRef.current) {
+        cursorDotRef.current.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0)`;
+        cursorRingRef.current.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0)`;
+      }
+    };
+
+    window.addEventListener('mousemove', handlePointerMove);
+
+    return () => {
+      window.removeEventListener('mousemove', handlePointerMove);
+      cancelAnimationFrame(rafId);
+      lenis.destroy();
+    };
+  }, []);
+
+  const handleBackgroundMusicToggle = async () => {
+    try {
+      if (backgroundMusicOn) {
+        soundEngine.pauseBackgroundMusic();
+        setBackgroundMusicOn(false);
+      } else {
+        await soundEngine.startBackgroundMusic();
+        setBackgroundMusicOn(true);
+      }
+    } catch (error) {
+      console.error("Background music could not start:", error);
+    }
+  };
+
+  const handleBackgroundMute = () => {
+    const muted = soundEngine.toggleBackgroundMute();
+    setBackgroundMuted(muted);
+  };
+
+  const handleJumpToSection = (sectionId: string) => {
+    const el = document.getElementById(sectionId);
+    if (el && lenisRef.current) {
+      lenisRef.current.scrollTo(el, { offset: 0 });
+    } else if (el) {
+      el.scrollIntoView({ behavior: 'smooth' });
+    }
+  };
+
+  const handleSelectRegisterForEvent = (eventTitle: string) => {
+    if (!selectedEvents.includes(eventTitle)) {
+      setSelectedEvents([eventTitle]);
+    }
+    handleJumpToSection('scene-06');
+  };
+
+  const isFlagshipEvent = (eventId: string, eventTitle: string) => {
+    const query = `${eventId} ${eventTitle}`.toLowerCase();
+    return ['project incognito', 'flagship', 'gateway', 'nina dossier', 'code red'].some(k => query.includes(k));
+  };
+
+  const isSpecialTeamEvent = (eventTitle: string) => {
+    const q = eventTitle.toLowerCase();
+    return ['treasure', 'adzap', 'hellfire campaign'].some(k => q.includes(k));
+  };
+
+  const handleEventToggle = (eventTitle: string, eventId: string, eventCategory: 'TECHNICAL' | 'NON-TECHNICAL') => {
+    setErrorMessage(null);
+
+    if (selectedEvents.includes(eventTitle)) {
+      setSelectedEvents(selectedEvents.filter(e => e !== eventTitle));
+      return;
+    }
+
+    const hasFlagshipAlready = selectedEvents.some(ev => {
+      const matchObj = SYMPOSIUM_CONFIG.events.find(e => e.title === ev);
+      return isFlagshipEvent(matchObj?.id || '', ev);
+    });
+    const isSelectingFlagship = isFlagshipEvent(eventId, eventTitle);
+
+    if (hasFlagshipAlready) {
+      setErrorMessage("RESTRICTION: Flagship registrants cannot select additional events.");
+      return;
+    }
+
+    if (isSelectingFlagship && selectedEvents.length > 0) {
+      setErrorMessage("RESTRICTION: Flagship events disallow simultaneous event entries.");
+      return;
+    }
+
+    const currentTechCount = selectedEvents.filter(ev => {
+      const found = SYMPOSIUM_CONFIG.events.find(e => e.title === ev);
+      return found?.category === 'TECHNICAL';
+    }).length;
+
+    const currentNonTechCount = selectedEvents.filter(ev => {
+      const found = SYMPOSIUM_CONFIG.events.find(e => e.title === ev);
+      return found?.category === 'NON-TECHNICAL';
+    }).length;
+
+    if (eventCategory === 'TECHNICAL' && currentTechCount >= 1) {
+      setErrorMessage("SELECTION LIMIT: Maximum 1 Technical event permitted.");
+      return;
+    }
+
+    if (eventCategory === 'NON-TECHNICAL' && currentNonTechCount >= 1) {
+      setErrorMessage("SELECTION LIMIT: Maximum 1 Non-Technical event permitted.");
+      return;
+    }
+
+    if (selectedEvents.length >= 2) {
+      setErrorMessage("SELECTION LIMIT: Max 1 Technical and 1 Non-Technical event.");
+      return;
+    }
+
+    setSelectedEvents([...selectedEvents, eventTitle]);
+  };
+
+  const handleLookupReferralId = () => {
+    setLookupMessage(null);
+    const cleanId = referralIdInput.trim().toUpperCase();
+    if (!cleanId) return;
+
+    const existingRecord = MOCK_REGISTRATION_DB[cleanId];
+    if (existingRecord) {
+      setOperativeName(existingRecord.name);
+      setOperativeCollege(existingRecord.college);
+      setOperativeDepartment(existingRecord.department);
+      setOperativeYear(existingRecord.year);
+      setOperativeEmail(existingRecord.email);
+      setRegType(existingRecord.regType);
+      setSelectedEvents(existingRecord.selectedEvents);
+      setCurrentPass(existingRecord);
+      triggerPrinterMechanism(existingRecord);
+      setLookupMessage(`OPERATIVE IDENTIFIED: Loaded data for ${existingRecord.name}`);
+      soundEngine.playHoverPulse();
+    } else {
+      setLookupMessage("ID NOT FOUND: Verify clearance serial or submit registration.");
+    }
+  };
+
+  const getDepartmentRegistrationCount = (collegeName: string, deptName: string): number => {
+    const targetCollege = normalizeString(collegeName);
+    const targetDept = normalizeString(deptName);
+
+    return Object.values(MOCK_REGISTRATION_DB).filter(record => {
+      return (
+        normalizeString(record.college) === targetCollege &&
+        normalizeString(record.department) === targetDept
+      );
+    }).length;
+  };
+
+  const triggerPrinterMechanism = (record: RegistrationRecord) => {
+    setIsPrinting(true);
+    setPaperEjected(false);
+    setPaperTorn(false);
+
+    printerAudio.playPrinterFeed();
+
+    if (printerChassisRef.current) {
+      gsap.to(printerChassisRef.current, {
+        x: '+=2',
+        y: '+=2',
+        repeat: 18,
+        yoyo: true,
+        duration: 0.06,
+        ease: 'power1.inOut',
+        onComplete: () => {
+          if (printerChassisRef.current) {
+            gsap.set(printerChassisRef.current, { x: 0, y: 0 });
+          }
+        },
+      });
+    }
+
+    setTimeout(() => {
+      setIsPrinting(false);
+      setPaperEjected(true);
+      if (receiptPaperRef.current) {
+        gsap.fromTo(
+          receiptPaperRef.current,
+          { height: 0, opacity: 0, y: -20 },
+          { height: 'auto', opacity: 1, y: 0, duration: 1.2, ease: 'power2.out' }
+        );
+      }
+    }, 1800);
+  };
+
+  const handleGeneratePass = (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMessage(null);
+
+    if (!operativeName || !operativeCollege || !operativeDepartment || !operativeEmail) {
+      setErrorMessage("TELEMETRY ERROR: Operative name, institution, department, and email are mandatory.");
+      return;
+    }
+
+    if (selectedEvents.length === 0) {
+      setErrorMessage("SELECTION ERROR: Choose at least one valid event dossier.");
+      return;
+    }
+
+    const hasLargeTeamEvent = selectedEvents.some(ev => isFlagshipEvent('', ev) || isSpecialTeamEvent(ev));
+    if (regType === 'individual' && hasLargeTeamEvent) {
+      setErrorMessage("PROTOCOL ERROR: Flagship events require team squad registration.");
+      return;
+    }
+
+    const currentDeptCount = getDepartmentRegistrationCount(operativeCollege, operativeDepartment);
+    if (currentDeptCount >= 26) {
+      setErrorMessage(
+        `QUOTA EXCEEDED: ${operativeDepartment.trim()} at ${operativeCollege.trim()} has reached the 26-operative limit.`
+      );
+      return;
+    }
+
+    const randomDigits = Math.floor(100 + Math.random() * 900);
+    const generatedCode = `HK-2K27-${randomDigits}`;
+
+    const newRecord: RegistrationRecord = {
+      passCode: generatedCode,
+      name: operativeName,
+      college: operativeCollege,
+      department: operativeDepartment,
+      year: operativeYear,
+      email: operativeEmail,
+      regType,
+      paymentMode,
+      paymentStatus: paymentMode === 'online' ? 'COMPLETED' : 'PENDING_ONSPOT',
+      selectedEvents,
+      registeredAt: new Date().toISOString().split('T')[0],
+    };
+
+    MOCK_REGISTRATION_DB[generatedCode] = newRecord;
+    setCurrentPass(newRecord);
+    triggerPrinterMechanism(newRecord);
+  };
+
+  const handleTearOffReceipt = () => {
+    if (!receiptPaperRef.current || paperTorn) return;
+
+    printerAudio.playPaperTear();
+    setPaperTorn(true);
+
+    gsap.to(receiptPaperRef.current, {
+      y: 120,
+      rotation: 8,
+      scale: 1.02,
+      duration: 0.6,
+      ease: 'bounce.out',
+    });
+  };
+
+  const handleDownloadReceiptAsPNG = async () => {
+    if (!receiptPaperRef.current) return;
+    try {
+      const html2canvas = (await import('html2canvas')).default;
+      const canvas = await html2canvas(receiptPaperRef.current, {
+        scale: 2,
+        useCORS: true,
+        backgroundColor: '#FAFAFA',
+      });
+      const image = canvas.toDataURL('image/png');
+      const link = document.createElement('a');
+      link.href = image;
+      link.download = `${currentPass?.passCode || 'HK-2K27'}_Clearance_Pass.png`;
+      link.click();
+      soundEngine.playRiftThunder();
+    } catch (err) {
+      console.error('Failed to capture pass:', err);
+    }
+  };
+
+  const filteredEvents = SYMPOSIUM_CONFIG.events.filter((ev) =>
+    filterCategory === 'ALL' ? true : ev.category === filterCategory
+  );
+
+  return (
+    <div className="relative min-h-screen bg-[#050508] text-[#EBE6DC] selection:bg-[#E71D36]">
+      <div className="fixed bottom-5 right-5 z-[80] flex items-center gap-2 border border-[#E71D36]/50 bg-[#050508]/90 backdrop-blur-md px-3 py-2 print-hide">
+        <span className="font-mono text-[10px] tracking-widest text-[#8A8D93]">BACKGROUND AUDIO</span>
+        <button
+          type="button"
+          onClick={handleBackgroundMusicToggle}
+          className="px-3 py-2 border border-[#E71D36]/60 text-[#EBE6DC] font-mono text-[10px] tracking-widest hover:bg-[#E71D36] transition-colors"
+          aria-label={backgroundMusicOn ? "Pause background music" : "Play background music"}
+        >
+          {backgroundMusicOn ? "Ⅱ PAUSE" : "▶ PLAY"}
+        </button>
+        <button
+          type="button"
+          onClick={handleBackgroundMute}
+          className="px-2 py-2 border border-white/20 text-[#EBE6DC] font-mono text-[10px] tracking-widest hover:border-[#00F0FF] transition-colors"
+          aria-label={backgroundMuted ? "Unmute background music" : "Mute background music"}
+        >
+          {backgroundMuted ? "UNMUTE" : "MUTE"}
+        </button>
+      </div>
+      <style>{`
+        @media print {
+          @page {
+            size: portrait;
+            margin: 10mm;
+          }
+          body, html {
+            background: #ffffff !important;
+            color: #000000 !important;
+            height: 100% !important;
+            overflow: visible !important;
+          }
+          body > *:not(#print-wrapper) {
+            display: none !important;
+          }
+          #print-wrapper {
+            position: absolute !important;
+            left: 0 !important;
+            top: 0 !important;
+            width: 100% !important;
+            height: auto !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            background: #ffffff !important;
+            z-index: 999999 !important;
+          }
+          #single-page-badge-print {
+            display: block !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            background: #ffffff !important;
+            color: #000000 !important;
+            border: 2px solid #000000 !important;
+            box-shadow: none !important;
+            padding: 20px !important;
+            margin: 0 auto !important;
+            page-break-after: avoid !important;
+            page-break-before: avoid !important;
+            page-break-inside: avoid !important;
+          }
+          .print-hide {
+            display: none !important;
+          }
+        }
+      `}</style>
+
+      <div className="crt-overlay pointer-events-none fixed inset-0 z-20 opacity-50" />
+
+      <div
+        ref={cursorDotRef}
+        className="pointer-events-none fixed top-0 left-0 z-50 hidden lg:block -ml-1 -mt-1 w-2 h-2 rounded-full bg-[#E71D36] shadow-neon transition-transform duration-75"
+      />
+      <div
+        ref={cursorRingRef}
+        className="pointer-events-none fixed top-0 left-0 z-50 hidden lg:block -ml-6 -mt-6 w-12 h-12 rounded-full border border-[#E71D36]/50 bg-[#E71D36]/5 backdrop-blur-[1px] transition-transform duration-200 ease-out"
+      />
+
+      <div className="fixed inset-0 z-0">
+       <Canvas
+  camera={{
+    position: [0, 1.5, 11],
+    fov: 50,
+    near: 0.1,
+    far: 300
+  }}
+  dpr={[0.8, 1.25]}
+  gl={{
+    antialias: false,
+    powerPreference: 'high-performance',
+    stencil: false,
+    depth: true,
+    alpha: true
+  }}
+>
+  <Suspense fallback={null}>
+    <UpsideDownWorld />
+  </Suspense>
+</Canvas>
+      </div>
+
+      <ClassifiedHUD
+        onOpenRulebook={() => setRulebookOpen(true)}
+        onJumpToSection={handleJumpToSection}
+      />
+
+      <main className="relative z-10">
+        <section
+          id="scene-01"
+          className="min-h-screen flex flex-col justify-between px-6 sm:px-14 pt-28 pb-20"
+        >
+          <div className="max-w-7xl mx-auto w-full my-auto">
+            <center><div className="inline-flex items-center gap-2 px-3 py-1 border border-[#E71D36]/60 bg-[#050508]/75 backdrop-blur-md font-mono text-[11px] tracking-[0.28em] text-[#E71D36] mb-6">
+              <Radio className="w-3.5 h-3.5 animate-ping" />
+            <span>SECTOR 04 {SYMPOSIUM_CONFIG.code} STATE-LEVEL SYMPOSIUM </span>
+           </div></center>
+           
+
+           <div>
+           
+<div>
+  <h1 className="stranger-title text-5xl sm:text-6xl lg:text-6xl font-black leading-[0.92] tracking-tight neon-flicker text-center">
+    IDEAS FROM THE OTHER SIDE
+  </h1>
+
+  <p className="max-w-xl mx-auto mt-6 font-sans text-base sm:text-xl text-[#EBE6DC]/90 leading-relaxed bg-[#050508]/65 backdrop-blur-sm p-4 border-l-2 border-[#E71D36] text-center">
+    {SYMPOSIUM_CONFIG.heroSubtext}
+  </p>
+
+  <div className="mt-8 flex justify-center items-center">
+    <button
+      onClick={() => handleJumpToSection('scene-06')}
+      onMouseEnter={() => soundEngine.playHoverPulse()}
+      className="px-5 sm:px-7 py-4 bg-[#E71D36] hover:bg-[#ff223d] text-white font-mono text-xs sm:text-sm font-bold tracking-[0.25em] uppercase shadow-neon flex items-center gap-3 transition-all duration-300"
+    >
+      <span>OBTAIN LAB CLEARANCE PASS</span>
+      <ArrowUpRight className="w-4 h-4" />
+    </button>
+  </div>
+</div>
+
+<center>
+              <button
+                onClick={() => handleJumpToSection('scene-04')}
+                onMouseEnter={() => soundEngine.playHoverPulse()}
+                className="px-6 py-4 border border-white/25 bg-[#050508]/80 hover:border-[#00F0FF] text-[#EBE6DC] font-mono text-xs sm:text-sm tracking-[0.2em] uppercase transition-all"
+              >
+                EXPLORE CASE FILES (06)
+              </button></center>
+            </div>
+          </div>
+
+          <div className="max-w-7xl mx-auto w-full flex flex-wrap items-center justify-between gap-4 pt-8 border-t border-white/10 font-mono text-xs tracking-[0.25em] text-[#8A8D93]">
+            <div className="flex items-center gap-3">
+              <span className="inline-block w-2 h-2 rounded-full bg-[#E71D36] animate-ping" />
+              <span className="text-[#EBE6DC]">SCROLL TO BREACH THE GATE</span>
+            </div>
+            <div>
+              {SYMPOSIUM_CONFIG.dates}{SYMPOSIUM_CONFIG.collegeName}
+            </div>
+          </div>
+        </section>
+
+        <section
+          id="scene-02"
+          className="min-h-screen flex items-center px-6 sm:px-14 py-28"
+        >
+          <div className="max-w-6xl mx-auto w-full grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+            <div className="lg:col-span-7 space-y-6 bg-[#050508]/80 border border-white/15 p-8 sm:p-12 backdrop-blur-xl shadow-2xl">
+              <div className="font-mono text-xs tracking-[0.25em] text-[#00F0FF]">
+            
+              </div>
+
+              <h2 className="stranger-title-solid text-3xl sm:text-6xl font-black leading-none">
+                {SYMPOSIUM_CONFIG.manifesto.headline}
+              </h2>
+
+              <div className="space-y-4 text-[#EBE6DC]/85 font-sans text-base sm:text-lg leading-relaxed">
+                {SYMPOSIUM_CONFIG.manifesto.paragraphs.map((p, idx) => (
+                  <p key={idx}>{p}</p>
+                ))}
+              </div>
+
+              <div className="pt-4 border-t border-white/10 flex items-center justify-between font-mono text-xs text-[#8A8D93]">
+                <span>STATUS: DIMENSIONAL RIFT STABILIZED</span>
+                <span className="text-[#E71D36]">SIGNAL STRENGTH: 99.4%</span>
+              </div>
+            </div>
+
+            <div className="lg:col-span-5 grid grid-cols-2 gap-4">
+              {SYMPOSIUM_CONFIG.manifesto.stats.map((st, idx) => (
+                <div
+                  key={idx}
+                  className="p-6 bg-[#12161F]/85 border border-[#E71D36]/40 backdrop-blur-md hover:border-[#E71D36] transition-all"
+                >
+                  <div className="font-mono text-[10px] tracking-[0.25em] text-[#8A8D93]">
+                    TELEMETRY 0{idx + 1}
+                  </div>
+                  <div className="font-display text-3xl sm:text-4xl font-black text-[#EBE6DC] mt-2">
+                    {st.value}
+                  </div>
+                  <div className="font-mono text-xs text-[#E71D36] mt-1 tracking-wider">
+                    {st.label}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section
+          id="scene-03"
+          className="min-h-screen flex flex-col justify-center px-6 sm:px-14 py-28"
+        >
+          <div className="max-w-7xl mx-auto w-full">
+            <div className="max-w-2xl mb-14">
+              <span className="font-mono text-xs tracking-[0.3em] text-[#E71D36]">
+                SCENE 03 FOUR DIMENSIONAL SECTORS
+              </span>
+              <h2 className="stranger-title-solid text-4xl sm:text-6xl font-black mt-2">
+                ARTIFACTS OF THE RIFT.
+              </h2>
+              <p className="font-sans text-[#8A8D93] mt-3 text-base sm:text-lg">
+                As the camera glides past our suspended 3D relics—Vecna’s Grandfather Clock, the Hellfire D20, the Cerebro CRT, and Hawkins Walkie-Talkie—choose your operational track.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+              {SYMPOSIUM_CONFIG.tracks.map((track, idx) => (
+                <div
+                  key={track.id}
+                  onMouseEnter={() => soundEngine.playHoverPulse()}
+                  className={`p-8 bg-[#050508]/80 border border-white/15 hover:border-[#E71D36] backdrop-blur-lg transition-all ${
+                    idx % 2 === 1 ? 'md:translate-y-12' : ''
+                  }`}
+                >
+                  <div className="flex items-center justify-between font-mono text-xs text-[#00F0FF] mb-3">
+                    <span>{track.code}</span>
+                    <span className="px-2 py-0.5 border border-[#00F0FF]/40 text-[10px]">
+                      3D RELIC: {track.artifact}
+                    </span>
+                  </div>
+                  <h3 className="font-display text-2xl sm:text-3xl font-bold text-[#EBE6DC] mb-3">
+                    {track.name}
+                  </h3>
+                  <p className="font-sans text-sm sm:text-base text-[#8A8D93] leading-relaxed">
+                    {track.description}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section
+          id="scene-04"
+          className="min-h-screen flex flex-col justify-center px-6 sm:px-14 py-28"
+        >
+          <div className="max-w-7xl mx-auto w-full">
+            <div className="flex flex-wrap items-end justify-between gap-6 mb-12">
+              <div>
+                <span className="font-mono text-xs tracking-[0.3em] text-[#E71D36]">
+                  SCENE 04 HAWKINS LAB CASE FILES
+                </span>
+                <h2 className="stranger-title-solid text-4xl sm:text-6xl font-black mt-2">
+                  CLASSIFIED EVENTS.
+                </h2>
+              </div>
+
+              <div className="flex items-center gap-2 font-mono text-xs">
+                {(['ALL', 'TECHNICAL', 'NON-TECHNICAL'] as const).map((cat) => (
+                  <button
+                    key={cat}
+                    onClick={() => setFilterCategory(cat)}
+                    className={`px-4 py-2 border tracking-widest transition-all ${
+                      filterCategory === cat
+                        ? 'border-[#E71D36] bg-[#E71D36] text-white shadow-neon'
+                        : 'border-white/20 bg-[#050508]/80 text-[#8A8D93] hover:text-white'
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {filteredEvents.map((ev) => (
+                <article
+                  key={ev.id}
+                  onMouseEnter={() => {
+                    scrollState.hoveredEventId = ev.id;
+                    soundEngine.playHoverPulse();
+                  }}
+                  onMouseLeave={() => {
+                    scrollState.hoveredEventId = null;
+                  }}
+                  className="group relative flex flex-col justify-between p-7 bg-[#070910]/85 border border-white/15 hover:border-[#E71D36] backdrop-blur-md transition-all duration-300 hover:-translate-y-1 hover:shadow-neon"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2 font-mono text-[11px] tracking-widest">
+                      <span className="text-[#E71D36]">{ev.caseCode}</span>
+                      <span
+                        className={`px-2 py-0.5 text-[10px] border ${
+                          ev.category === 'TECHNICAL'
+                            ? 'border-[#00F0FF]/50 text-[#00F0FF]'
+                            : 'border-[#E71D36]/50 text-[#E71D36]'
+                        }`}
+                      >
+                        {ev.category}
+                      </span>
+                    </div>
+
+                    <h3 className="font-display text-2xl font-black text-[#EBE6DC] mt-3 group-hover:text-[#E71D36] transition-colors">
+                      {ev.title}
+                    </h3>
+                    <div className="font-mono text-xs text-[#8A8D93] mt-0.5">{ev.codename}</div>
+
+                    <p className="font-sans text-sm text-[#EBE6DC]/80 mt-4 leading-relaxed">
+                      {ev.shortDesc}
+                    </p>
+                  </div>
+
+                  <div className="mt-6 pt-4 border-t border-white/10 space-y-3">
+                    <div className="flex items-center justify-between font-mono text-xs text-[#8A8D93]">
+                      <span>{ev.timing}</span>
+                      <span className="text-[#00F0FF] font-bold">BOUNTY: {ev.prizePool}</span>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => setSelectedEvent(ev)}
+                        className="flex-1 py-2.5 bg-[#12161F] group-hover:bg-[#E71D36] text-[#EBE6DC] group-hover:text-white font-mono text-xs tracking-widest uppercase transition-colors flex items-center justify-center gap-1.5"
+                      >
+                        <span>OPEN DOSSIER</span>
+                        <ArrowUpRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section
+          id="scene-05"
+          className="min-h-[165vh] flex flex-col justify-between px-6 sm:px-14 py-28"
+        >
+          <div className="max-w-7xl mx-auto w-full">
+            <div className="max-w-xl bg-[#050508]/85 border border-[#E71D36]/50 p-6 sm:p-8 backdrop-blur-md">
+              <span className="font-mono text-xs tracking-[0.3em] text-[#00F0FF]">
+               SCENE 05 HAWKINS NIGHT BICYCLE PATROL
+              </span>
+              <h2 className="stranger-title-solid text-3xl sm:text-5xl font-black mt-2">
+                THE CHRONO TIMELINE.
+              </h2>
+              <p className="font-sans text-sm sm:text-base text-[#8A8D93] mt-2">
+                Scroll to pedal the 3D vintage cruiser bicycle down Mirkwood Road. Its volumetric headlight beam illuminates each chronological checkpoint of the AF2K27 schedule in 3D space.
+              </p>
+            </div>
+
+            <div className="mt-16 space-y-12 max-w-5xl mx-auto">
+              {SYMPOSIUM_CONFIG.timeline.map((item, index) => (
+                <div
+                  key={item.id}
+                  className={`flex flex-col ${
+                    index % 2 === 0 ? 'md:items-start' : 'md:items-end'
+                  }`}
+                >
+                  <div className="w-full md:w-[440px] p-6 bg-[#050508]/85 border-l-4 border-[#E71D36] border-t border-r border-b border-white/10 backdrop-blur-md hover:border-[#00F0FF] transition-all">
+                    <div className="flex items-center justify-between font-mono text-xs text-[#E71D36]">
+                      <span>{item.code}</span>
+                      <span className="px-2 py-0.5 bg-[#E71D36]/20 text-[#EBE6DC] font-bold">
+                        {item.time}
+                      </span>
+                    </div>
+                    <h3 className="font-display text-xl font-bold text-[#EBE6DC] mt-2">
+                      {item.title}
+                    </h3>
+                    <div className="font-mono text-xs text-[#00F0FF] mt-0.5">
+                      SECTOR: {item.location}
+                    </div>
+                    <p className="font-sans text-sm text-[#8A8D93] mt-2 leading-relaxed">
+                      {item.description}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section
+          id="scene-06"
+          className="min-h-screen flex items-center px-6 sm:px-14 py-28"
+        >
+          <div
+            id="register-pass"
+            className="max-w-6xl mx-auto w-full grid grid-cols-1 lg:grid-cols-12 gap-10 items-start"
+          >
+            <div className="lg:col-span-7 bg-[#070910]/90 border-2 border-[#E71D36] p-8 sm:p-10 backdrop-blur-xl shadow-neon">
+              <div className="flex items-center gap-2 font-mono text-xs tracking-[0.25em] text-[#E71D36]">
+                <Flame className="w-4 h-4" />
+                <span> SCENE 06 LAB CLEARANCE & THERMAL PRINTER STATION </span>
+              </div>
+
+              <h2 className="stranger-title-solid text-3xl sm:text-5xl font-black mt-2">
+                SECURITY CLEARANCE PASS.
+              </h2>
+              <p className="font-mono text-xs text-[#00F0FF] mt-1">
+                ALL-ACCESS DELEGATE FEE: {SYMPOSIUM_CONFIG.registrationFee}
+              </p>
+
+              <div className="mt-5 p-3.5 bg-black/60 border border-[#00F0FF]/40 font-mono text-xs space-y-2">
+                <div className="text-[#00F0FF] font-bold flex items-center gap-2">
+                  <Search className="w-3.5 h-3.5" />
+                  <span>RETURNING OPERATIVE LOOKUP BY ID</span>
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={referralIdInput}
+                    onChange={(e) => setReferralIdInput(e.target.value)}
+                    placeholder="Paste Code (e.g. HK-2K27-101)"
+                    className="flex-1 px-3 py-2 bg-[#12161F] border border-white/20 text-[#EBE6DC] focus:border-[#00F0FF] outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleLookupReferralId}
+                    className="px-4 py-2 bg-[#00F0FF] text-black font-bold uppercase tracking-wider hover:bg-[#5cf5ff] transition-all"
+                  >
+                    PRINT EXISTING
+                  </button>
+                </div>
+                {lookupMessage && (
+                  <div className="text-[11px] text-[#EBE6DC] pt-1">{lookupMessage}</div>
+                )}
+              </div>
+
+              {errorMessage && (
+                <div className="mt-4 p-3 bg-red-950/80 border border-[#E71D36] text-[#ff8090] font-mono text-xs flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{errorMessage}</span>
+                </div>
+              )}
+
+              <form onSubmit={handleGeneratePass} className="mt-6 space-y-4 font-mono text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-[#8A8D93] mb-1">OPERATIVE FULL NAME *</label>
+                    <input
+                      type="text"
+                      required
+                      value={operativeName}
+                      onChange={(e) => setOperativeName(e.target.value)}
+                      placeholder="e.g. Dustin Henderson"
+                      className="w-full px-3.5 py-3 bg-[#12161F] border border-white/20 text-[#EBE6DC] focus:border-[#E71D36] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[#8A8D93] mb-1">INSTITUTION / COLLEGE *</label>
+                    <input
+                      type="text"
+                      required
+                      value={operativeCollege}
+                      onChange={(e) => setOperativeCollege(e.target.value)}
+                      placeholder="e.g. Bishop Heber College"
+                      className="w-full px-3.5 py-3 bg-[#12161F] border border-white/20 text-[#EBE6DC] focus:border-[#E71D36] focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div>
+                    <label className="block text-[#8A8D93] mb-1">DEPARTMENT *</label>
+                    <input
+                      type="text"
+                      required
+                      value={operativeDepartment}
+                      onChange={(e) => setOperativeDepartment(e.target.value)}
+                      placeholder="e.g. Data Science"
+                      className="w-full px-3.5 py-3 bg-[#12161F] border border-white/20 text-[#EBE6DC] focus:border-[#E71D36] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[#8A8D93] mb-1">ACADEMIC YEAR *</label>
+                    <select
+                      value={operativeYear}
+                      onChange={(e) => setOperativeYear(e.target.value)}
+                      className="w-full px-3.5 py-3 bg-[#12161F] border border-white/20 text-[#EBE6DC] focus:border-[#E71D36] focus:outline-none"
+                    >
+                      <option value="UG I">UG I</option>
+                      <option value="UG II">UG II</option>
+                      <option value="UG III">UG III</option>
+                      <option value="UG IV">UG IV</option>
+                      <option value="PG I">PG I</option>
+                      <option value="PG II">PG II</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[#8A8D93] mb-1">REGISTRATION TYPE *</label>
+                    <select
+                      value={regType}
+                      onChange={(e) => setRegType(e.target.value as 'individual' | 'team')}
+                      className="w-full px-3.5 py-3 bg-[#12161F] border border-white/20 text-[#EBE6DC] focus:border-[#E71D36] focus:outline-none"
+                    >
+                      <option value="individual">Solo Operative</option>
+                      <option value="team">Team Squad</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-[#8A8D93] mb-1">COMMUNICATION EMAIL *</label>
+                    <input
+                      type="email"
+                      required
+                      value={operativeEmail}
+                      onChange={(e) => setOperativeEmail(e.target.value)}
+                      placeholder="analytixfest2k27@gmail.com"
+                      className="w-full px-3.5 py-3 bg-[#12161F] border border-white/20 text-[#EBE6DC] focus:border-[#E71D36] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[#8A8D93] mb-1">PAYMENT METHOD *</label>
+                    <select
+                      value={paymentMode}
+                      onChange={(e) => setPaymentMode(e.target.value as 'online' | 'onspot')}
+                      className="w-full px-3.5 py-3 bg-[#12161F] border border-white/20 text-[#EBE6DC] focus:border-[#E71D36] focus:outline-none"
+                    >
+                      <option value="online">Online Payment (Instant Verification)</option>
+                      <option value="onspot">On-Spot Check-In Desk</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[#8A8D93] mb-2">
+                    SELECT DOSSIERS / EVENTS (Max 1 Tech & 1 Non-Tech OR 1 Flagship)
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto p-2 bg-black/40 border border-white/10">
+                    {SYMPOSIUM_CONFIG.events.map((ev) => {
+                      const isSelected = selectedEvents.includes(ev.title);
+                      return (
+                        <button
+                          key={ev.id}
+                          type="button"
+                          onClick={() => handleEventToggle(ev.title, ev.id, ev.category)}
+                          className={`p-2.5 text-left border transition-all flex items-center justify-between ${
+                            isSelected
+                              ? 'bg-[#E71D36]/30 border-[#E71D36] text-white font-bold'
+                              : 'bg-[#12161F] border-white/10 text-[#8A8D93] hover:border-[#00F0FF]'
+                          }`}
+                        >
+                          <span className="truncate">{ev.title}</span>
+                          <span className="text-[10px] uppercase px-1.5 py-0.5 bg-black/60 border border-white/10 text-[#00F0FF]">
+                            {ev.category}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="pt-3 flex flex-wrap items-center gap-4">
+                  <button
+                    type="submit"
+                    disabled={isPrinting}
+                    className="px-7 py-4 bg-[#E71D36] hover:bg-[#ff223d] text-white font-bold tracking-[0.2em] uppercase shadow-neon flex items-center gap-2 transition-all disabled:opacity-50"
+                  >
+                    <Printer className="w-4 h-4" />
+                    <span>PRINT THERMAL BADGE PASS</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setRulebookOpen(true)}
+                    className="px-5 py-4 border border-white/20 hover:border-[#00F0FF] text-[#EBE6DC] tracking-widest uppercase"
+                  >
+                    VIEW RULEBOOK
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            <div id="print-wrapper" className="lg:col-span-5 perspective-[1200px]">
+              <div
+                ref={printerChassisRef}
+                className="relative bg-gradient-to-b from-[#1c2230] to-[#0b0e14] border-2 border-[#00F0FF] p-6 shadow-2xl rounded-t-lg transition-transform"
+                style={{ transformStyle: 'preserve-3d', transform: 'rotateX(8deg) rotateY(-4deg)' }}
+              >
+                <div className="flex items-center justify-between border-b-2 border-[#00F0FF]/40 pb-4">
+                  <div className="flex items-center gap-2">
+                    <div className={`w-3 h-3 rounded-full ${isPrinting ? 'bg-[#E71D36] animate-ping' : 'bg-emerald-500'}`} />
+                    <span className="font-mono text-xs text-[#00F0FF] font-bold tracking-widest">
+                      HAWKINS LAB THERMAL POS-3000
+                    </span>
+                  </div>
+                  <span className="font-mono text-[10px] text-[#8A8D93] bg-black/60 px-2 py-0.5 border border-white/10">
+                    STATUS: {isPrinting ? 'PRINTING...' : 'ONLINE'}
+                  </span>
+                </div>
+
+                <div className="relative mt-4 mb-2 h-6 bg-black rounded-inner border-t-2 border-b-2 border-gray-800 flex items-center justify-center overflow-hidden shadow-inner">
+                  <div className="w-full h-1 bg-red-950/80 animate-pulse" />
+                  <span className="absolute font-mono text-[8px] text-[#8A8D93] tracking-widest uppercase">
+                    ▼ THERMAL EMISSION SLOT ▼
+                  </span>
+                </div>
+
+                <div className="min-h-[380px] flex flex-col justify-start items-center overflow-visible pt-1">
+                  {paperEjected && currentPass ? (
+                    <div
+                      id="single-page-badge-print"
+                      ref={receiptPaperRef}
+                      className="w-full bg-[#FAFAFA] text-black p-6 font-mono shadow-2xl relative border-t-4 border-dashed border-gray-400"
+                      style={{
+                        backgroundImage: 'linear-gradient(180deg, #ffffff 0%, #f4f4f6 100%)',
+                      }}
+                    >
+                      <div className="text-center border-b border-black/30 pb-3">
+                        <div className="text-xs font-bold tracking-widest uppercase">
+                          HAWKINS NATIONAL LABORATORY
+                        </div>
+                        <div className="text-[10px] text-gray-600">
+                          SECTOR 04 AF2K27 REGISTRATION PASS
+                        </div>
+                        <div className="text-xs font-bold text-[#E71D36] mt-1">
+                          {currentPass.passCode}
+                        </div>
+                      </div>
+
+                      <div className="my-4 space-y-2 text-xs">
+                        <div>
+                          <div className="text-[9px] text-gray-500 uppercase">OPERATIVE NAME</div>
+                          <div className="font-bold text-sm text-black uppercase">
+                            {currentPass.name}
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <div className="text-[9px] text-gray-500 uppercase">COLLEGE</div>
+                            <div className="font-bold truncate text-[11px]">{currentPass.college}</div>
+                          </div>
+                          <div>
+                            <div className="text-[9px] text-gray-500 uppercase">DEPARTMENT</div>
+                            <div className="font-bold text-[11px]">{currentPass.department}</div>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <div className="text-[9px] text-gray-500 uppercase">ACADEMIC YEAR</div>
+                            <div className="font-bold">{currentPass.year}</div>
+                          </div>
+                          <div>
+                            <div className="text-[9px] text-gray-500 uppercase">SQUAD TYPE</div>
+                            <div className="font-bold uppercase">{currentPass.regType}</div>
+                          </div>
+                        </div>
+
+                        <div>
+                          <div className="text-[9px] text-gray-500 uppercase">CASE FILES (EVENTS)</div>
+                          <div className="font-bold text-[11px]">
+                            {currentPass.selectedEvents.join(' | ')}
+                          </div>
+                        </div>
+
+                        <div className="pt-2 border-t border-dashed border-gray-300 flex items-center justify-between">
+                          <span className="text-[10px] text-gray-500">PAYMENT STATUS:</span>
+                          <span className="text-xs font-bold text-emerald-700">
+                            {currentPass.paymentStatus}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="pt-2 border-t border-black/20 text-center flex flex-col items-center">
+                        <QrCode className="w-12 h-12 text-black" />
+                        <span className="text-[8px] text-gray-500 tracking-widest mt-1">
+                          VALIDATED FOR SYMPOSIUM ENTRY
+                        </span>
+                      </div>
+
+                      <div className="mt-4 pt-3 border-t border-black/20 flex flex-wrap gap-2 print-hide">
+                        {!paperTorn ? (
+                          <button
+                            type="button"
+                            onClick={handleTearOffReceipt}
+                            className="flex-1 py-2 bg-[#E71D36] text-white text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 hover:bg-red-700 transition-all shadow-md"
+                          >
+                            <Scissors className="w-3.5 h-3.5" />
+                            <span>TEAR OFF RECEIPT</span>
+                          </button>
+                        ) : (
+                          <div className="flex-1 text-center py-1 bg-emerald-100 text-emerald-800 text-[10px] font-bold uppercase">
+                            ✓ RECEIPT TORN & CLEARANCE ISSUED
+                          </div>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={handleDownloadReceiptAsPNG}
+                          className="py-2 px-4 bg-[#00F0FF] text-black text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 hover:bg-[#5cf5ff] transition-all shadow-md"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          <span>DOWNLOAD PASS (PNG/SINGLE PAGE)</span>
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="my-auto text-center font-mono text-xs text-[#8A8D93] space-y-2 p-6 border-2 border-dashed border-white/10">
+                      <Printer className="w-8 h-8 text-[#00F0FF] mx-auto animate-bounce" />
+                      <div>AWAITING THERMAL EMISSION</div>
+                      <div className="text-[10px] text-gray-500">
+                        Fill form or lookup ID to print pass.
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section
+          id="scene-07"
+          className="min-h-screen flex flex-col justify-between px-6 sm:px-14 pt-28 pb-20"
+        >
+          <div className="max-w-7xl mx-auto w-full my-auto text-center">
+            <span className="font-mono text-xs tracking-[0.35em] text-[#E71D36]">
+              SCENE 07 THE MIND FLAYER NEXUS
+            </span>
+            <h2 className="stranger-title text-4xl sm:text-7xl lg:text-8xl font-black mt-4 neon-flicker">
+              THE NEXT DIMENSION
+              <br />
+              STARTS HERE.
+            </h2>
+            <p className="max-w-xl mx-auto font-sans text-base sm:text-lg text-[#8A8D93] mt-4">
+              Look up at the crimson storm one final time. Join 200+ innovators at {SYMPOSIUM_CONFIG.title} on {SYMPOSIUM_CONFIG.dates}.
+            </p>
+          </div>
+
+          <footer className="max-w-7xl mx-auto w-full bg-[#050508]/90 border border-white/15 p-8 sm:p-12 backdrop-blur-xl mt-12">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 font-mono text-xs">
+              <div className="space-y-2">
+                <div className="text-[#E71D36] font-bold tracking-widest">
+                  01. HAWKINS SECTOR VENUE
+                </div>
+                <div className="font-display text-lg text-[#EBE6DC] font-bold">
+                  {SYMPOSIUM_CONFIG.collegeName}
+                </div>
+                <p className="text-[#8A8D93] leading-relaxed">
+                  {SYMPOSIUM_CONFIG.venueName}
+                  <br />
+                  {SYMPOSIUM_CONFIG.address}
+                </p>
+                <div className="text-[#00F0FF] pt-1">{SYMPOSIUM_CONFIG.dates}</div>
+              </div>
+
+              <div className="space-y-2">
+                <div className="text-[#E71D36] font-bold tracking-widest">
+                  02. LAB DIRECTORS (FACULTY)
+                </div>
+                {SYMPOSIUM_CONFIG.contacts.facultyConveners.map((fac, i) => (
+                  <div key={i} className="pt-1">
+                    <div className="text-[#EBE6DC] font-bold">{fac.name}</div>
+                    <div className="text-[#8A8D93] text-[11px]">{fac.role} — {fac.dept}</div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="space-y-2">
+                <div className="text-[#E71D36] font-bold tracking-widest">
+                  03. FIELD COMMANDERS (STUDENTS)
+                </div>
+                {SYMPOSIUM_CONFIG.contacts.studentSecretaries.map((st, i) => (
+                  <div key={i} className="pt-1">
+                    <div className="text-[#EBE6DC] font-bold">{st.name} ({st.role})</div>
+                    <a
+                      href={`tel:${st.phone}`}
+                      className="text-[#00F0FF] hover:underline block text-[11px]"
+                    >
+                      {st.phone}
+                      </a>
+                  </div>
+                ))}
+              </div>
+
+              <div className="space-y-2">
+                <div className="text-[#E71D36] font-bold tracking-widest">
+                  04. RADIO FREQUENCIES
+                </div>
+                <div className="flex flex-col gap-2 pt-1">
+                  {SYMPOSIUM_CONFIG.contacts.socials.map((soc, i) => (
+                    <a
+                      key={i}
+                      href={soc.href}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-[#EBE6DC] hover:text-[#E71D36] flex items-center justify-between border-b border-white/10 pb-1.5"
+                    >
+                      <span>{soc.label}</span>
+                      <ArrowUpRight className="w-3.5 h-3.5" />
+                    </a>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-8 pt-6 border-t border-white/10 flex flex-wrap items-center justify-between gap-4 font-mono text-[11px] text-[#8A8D93]">
+              <span>© 2027 AF2K27 SYMPOSIUM  ALL DIMENSIONAL RIGHTS RESERVED.</span>
+              <button
+                onClick={() => handleJumpToSection('scene-01')}
+                className="text-[#E71D36] hover:text-white uppercase tracking-widest"
+              >
+                RETURN TO THE SURFACE [↑]
+              </button>
+            </div>
+          </footer>
+        </section>
+      </main>
+
+      <EventCaseFileModal
+        event={selectedEvent}
+        onClose={() => setSelectedEvent(null)}
+        onSelectRegister={handleSelectRegisterForEvent}
+      />
+      <RulebookModal open={rulebookOpen} onClose={() => setRulebookOpen(false)} />
+    </div>
+  );
+}
+
+export default App;
