@@ -382,30 +382,78 @@ export function App() {
     setLookupMessage(null);
     const cleanId = referralIdInput.trim().toUpperCase();
     if (!cleanId) return;
+    
     if (!user) {
-      setLookupMessage('SIGN IN REQUIRED: Sign in with the account used for this registration.');
+      setLookupMessage(
+        'SIGN IN REQUIRED: Sign in with the account used for this registration.'
+      );
       return;
     }
+
     const { data, error } = await supabase
       .from('registrations')
-      .select(`id,registration_code,college_name,department_name,registration_type,status,created_at,
-        registration_participants(full_name,email,academic_year),
-        event_entries(event_id,events(title)),
-        payments(method,status,amount,currency)`)
+      .select(`
+        id,
+        registration_code,
+        college_name,
+        department_name,
+        registration_type,
+        status,
+        created_at,
+        registration_participants(
+          full_name,
+          email,
+          academic_year
+        ),
+        event_entries(
+          event_id,
+          events(title)
+        ),
+        payments(
+          method,
+          status,
+          amount,
+          currency
+        )
+      `)
       .eq('registration_code', cleanId)
       .maybeSingle();
+
     if (error) {
       console.error('[AF2K27] Registration lookup failed:', error);
-      setLookupMessage('LOOKUP ERROR: Could not retrieve this registration. Please try again.');
+      setLookupMessage(
+        'LOOKUP ERROR: Could not retrieve this registration. Please try again.'
+      );
       return;
     }
+
     if (!data) {
-      setLookupMessage('ID NOT FOUND OR NOT ACCESSIBLE: Sign in with the account that submitted this registration.');
+      setLookupMessage(
+        'ID NOT FOUND OR NOT ACCESSIBLE: Sign in with the account that submitted this registration.'
+      );
       return;
     }
-    const people = (data.registration_participants ?? []) as Array<{ full_name: string; email: string | null; academic_year: string | null }>;
-    const eventRows = (data.event_entries ?? []) as Array<{ event_id: string; events: { title: string } | null }>;
-    const payment = (data.payments ?? [])[0] as { method: string; status: RegistrationRecord['paymentStatus']; amount: number; currency: string } | undefined;
+
+    const people = (data.registration_participants ?? []) as Array<{
+      full_name: string;
+      email: string | null;
+      academic_year: string | null;
+    }>;
+
+    const eventRows = (data.event_entries ?? []) as Array<{
+      event_id: string;
+      events: { title: string }[] | null;
+    }>;
+
+    const payment = (data.payments ?? [])[0] as
+      | {
+          method: string;
+          status: RegistrationRecord['paymentStatus'];
+          amount: number;
+          currency: string;
+        }
+      | undefined;
+
     const record: RegistrationRecord = {
       passCode: data.registration_code,
       name: people[0]?.full_name ?? 'Registered Participant',
@@ -416,14 +464,21 @@ export function App() {
       regType: data.registration_type === 'TEAM' ? 'team' : 'individual',
       paymentMode: payment?.method === 'ON_SPOT' ? 'onspot' : 'online',
       paymentStatus: payment?.status ?? 'PENDING',
-      selectedEvents: eventRows.map(row => row.events?.title ?? row.event_id),
+      selectedEvents: eventRows.map(
+        row => row.events?.[0]?.title ?? row.event_id
+      ),
       registeredAt: data.created_at,
       participantCount: people.length,
       amount: Number(payment?.amount ?? 0),
     };
+
     setCurrentPass(record);
     triggerPrinterMechanism(record);
-    setLookupMessage(`REGISTRATION FOUND: ${record.passCode} — ${record.participantCount} participant(s).`);
+
+    setLookupMessage(
+      `REGISTRATION FOUND: ${record.passCode} — ${record.participantCount} participant(s).`
+    );
+
     soundEngine.playHoverPulse();
   };
 
