@@ -1,4 +1,6 @@
 import React, { Suspense, useEffect, useRef, useState } from 'react';
+import { useAuth } from './auth/AuthProvider';
+import { supabase } from './lib/supabase';
 import { Canvas } from '@react-three/fiber';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -112,44 +114,48 @@ interface RegistrationRecord {
   email: string;
   regType: 'individual' | 'team';
   paymentMode: 'online' | 'onspot';
-  paymentStatus: 'COMPLETED' | 'PENDING_ONSPOT';
+  paymentStatus: 'PENDING' | 'PENDING_ONSPOT' | 'PAID' | 'FAILED' | 'REFUNDED';
   selectedEvents: string[];
   registeredAt: string;
+  participantCount: number;
+  amount: number;
 }
 
-const MOCK_REGISTRATION_DB: Record<string, RegistrationRecord> = {
-  'HK-2K27-101': {
-    passCode: 'HK-2K27-101',
-    name: 'Dustin Henderson',
-    college: 'Bishop Heber College',
-    department: 'Data Science',
-    year: 'UG III',
-    email: 'dustin@hawkins.edu',
-    regType: 'team',
-    paymentMode: 'online',
-    paymentStatus: 'COMPLETED',
-    selectedEvents: ['Project Incognito (Flagship)'],
-    registeredAt: '2027-02-10',
-  },
-};
+interface ParticipantDraft {
+  id: string;
+  full_name: string;
+  email: string;
+  phone: string;
+  academic_year: string;
+}
 
-const normalizeString = (str: string): string => {
-  return str.trim().toLowerCase().replace(/\s+/g, ' ');
-};
+interface RegistrationEventRule {
+  id: string;
+  title: string;
+  category: 'TECHNICAL' | 'NON-TECHNICAL';
+  is_flagship: boolean;
+  min_team_size: number;
+  max_team_size: number;
+}
 
 export function App() {
   const [selectedEvent, setSelectedEvent] = useState<SymposiumEvent | null>(null);
   const [rulebookOpen, setRulebookOpen] = useState(false);
   const [filterCategory, setFilterCategory] = useState<'ALL' | 'TECHNICAL' | 'NON-TECHNICAL'>('ALL');
 
-  const [operativeName, setOperativeName] = useState('');
+  const { user, role, loading: authLoading, roleLoading } = useAuth();
   const [operativeCollege, setOperativeCollege] = useState('');
   const [operativeDepartment, setOperativeDepartment] = useState('');
-  const [operativeYear, setOperativeYear] = useState('UG I');
-  const [operativeEmail, setOperativeEmail] = useState('');
-  const [regType, setRegType] = useState<'individual' | 'team'>('individual');
   const [paymentMode, setPaymentMode] = useState<'online' | 'onspot'>('online');
   const [selectedEvents, setSelectedEvents] = useState<string[]>([]);
+  const [eventRules, setEventRules] = useState<RegistrationEventRule[]>([]);
+  const [participants, setParticipants] = useState<ParticipantDraft[]>([]);
+  const [eventRosterIds, setEventRosterIds] = useState<Record<string, string[]>>({});
+  const [memberName, setMemberName] = useState('');
+  const [memberEmail, setMemberEmail] = useState('');
+  const [memberPhone, setMemberPhone] = useState('');
+  const [memberYear, setMemberYear] = useState('UG I');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [referralIdInput, setReferralIdInput] = useState('');
   const [lookupMessage, setLookupMessage] = useState<string | null>(null);
@@ -223,6 +229,26 @@ export function App() {
     };
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    const loadRegistrationRules = async () => {
+      const { data, error } = await supabase
+        .from('events')
+        .select('id,title,category,is_flagship,min_team_size,max_team_size')
+        .eq('is_active', true)
+        .order('display_order', { ascending: true });
+      if (!active) return;
+      if (error) {
+        console.error('[AF2K27] Could not load event registration rules:', error);
+        setErrorMessage('EVENT CATALOGUE ERROR: Could not load event rules from Supabase. Please refresh and try again.');
+        return;
+      }
+      setEventRules((data ?? []) as RegistrationEventRule[]);
+    };
+    void loadRegistrationRules();
+    return () => { active = false; };
+  }, []);
+
   const handleBackgroundMusicToggle = async () => {
     try {
       if (backgroundMusicOn) {
@@ -252,107 +278,287 @@ export function App() {
   };
 
   const handleSelectRegisterForEvent = (eventTitle: string) => {
-    if (!selectedEvents.includes(eventTitle)) {
-      setSelectedEvents([eventTitle]);
-    }
+    const event = SYMPOSIUM_CONFIG.events.find(item => item.title === eventTitle);
+    if (event && !selectedEvents.includes(eventTitle)) handleEventToggle(event.title, event.id, event.category);
     handleJumpToSection('scene-06');
   };
 
-  const isFlagshipEvent = (eventId: string, eventTitle: string) => {
-    const query = `${eventId} ${eventTitle}`.toLowerCase();
-    return ['project incognito', 'flagship', 'gateway', 'nina dossier', 'code red'].some(k => query.includes(k));
-  };
-
-  const isSpecialTeamEvent = (eventTitle: string) => {
-    const q = eventTitle.toLowerCase();
-    return ['treasure', 'adzap', 'hellfire campaign'].some(k => q.includes(k));
-  };
+  const getEventRule = (eventId: string) => eventRules.find(rule => rule.id === eventId);
 
   const handleEventToggle = (eventTitle: string, eventId: string, eventCategory: 'TECHNICAL' | 'NON-TECHNICAL') => {
     setErrorMessage(null);
-
+    const rule = getEventRule(eventId);
+    if (!rule) {
+      setErrorMessage('EVENT RULES ARE STILL LOADING. Please wait a moment and try again.');
+      return;
+    }
     if (selectedEvents.includes(eventTitle)) {
-      setSelectedEvents(selectedEvents.filter(e => e !== eventTitle));
+      setSelectedEvents(selectedEvents.filter(title => title !== eventTitle));
+      setEventRosterIds(current => {
+        const next = { ...current };
+        delete next[eventId];
+        return next;
+      });
       return;
     }
 
-    const hasFlagshipAlready = selectedEvents.some(ev => {
-      const matchObj = SYMPOSIUM_CONFIG.events.find(e => e.title === ev);
-      return isFlagshipEvent(matchObj?.id || '', ev);
-    });
-    const isSelectingFlagship = isFlagshipEvent(eventId, eventTitle);
+    const selectedRules = selectedEvents
+      .map(title => SYMPOSIUM_CONFIG.events.find(item => item.title === title))
+      .filter((item): item is SymposiumEvent => Boolean(item))
+      .map(item => getEventRule(item.id))
+      .filter((item): item is RegistrationEventRule => Boolean(item));
 
-    if (hasFlagshipAlready) {
-      setErrorMessage("RESTRICTION: Flagship registrants cannot select additional events.");
+    const hasFlagship = selectedRules.some(item => item.is_flagship);
+    if (hasFlagship || (rule.is_flagship && selectedEvents.length > 0)) {
+      setErrorMessage('RESTRICTION: The flagship event must be selected on its own.');
       return;
     }
-
-    if (isSelectingFlagship && selectedEvents.length > 0) {
-      setErrorMessage("RESTRICTION: Flagship events disallow simultaneous event entries.");
+    if (rule.is_flagship) {
+      setSelectedEvents([eventTitle]);
+      setEventRosterIds({ [eventId]: [] });
       return;
     }
-
-    const currentTechCount = selectedEvents.filter(ev => {
-      const found = SYMPOSIUM_CONFIG.events.find(e => e.title === ev);
-      return found?.category === 'TECHNICAL';
-    }).length;
-
-    const currentNonTechCount = selectedEvents.filter(ev => {
-      const found = SYMPOSIUM_CONFIG.events.find(e => e.title === ev);
-      return found?.category === 'NON-TECHNICAL';
-    }).length;
-
-    if (eventCategory === 'TECHNICAL' && currentTechCount >= 1) {
-      setErrorMessage("SELECTION LIMIT: Maximum 1 Technical event permitted.");
+    const techCount = selectedRules.filter(item => !item.is_flagship && item.category === 'TECHNICAL').length;
+    const nonTechCount = selectedRules.filter(item => !item.is_flagship && item.category === 'NON-TECHNICAL').length;
+    if (eventCategory === 'TECHNICAL' && techCount >= 1) {
+      setErrorMessage('SELECTION LIMIT: Select only one Technical event.');
       return;
     }
-
-    if (eventCategory === 'NON-TECHNICAL' && currentNonTechCount >= 1) {
-      setErrorMessage("SELECTION LIMIT: Maximum 1 Non-Technical event permitted.");
+    if (eventCategory === 'NON-TECHNICAL' && nonTechCount >= 1) {
+      setErrorMessage('SELECTION LIMIT: Select only one Non-Technical event.');
       return;
     }
-
     if (selectedEvents.length >= 2) {
-      setErrorMessage("SELECTION LIMIT: Max 1 Technical and 1 Non-Technical event.");
+      setErrorMessage('SELECTION LIMIT: Choose one Technical and one Non-Technical event, or one Flagship.');
       return;
     }
-
     setSelectedEvents([...selectedEvents, eventTitle]);
+    setEventRosterIds(current => ({ ...current, [eventId]: [] }));
   };
 
-  const handleLookupReferralId = () => {
+  const handleAddParticipant = () => {
+    setErrorMessage(null);
+    const name = memberName.trim();
+    const email = memberEmail.trim().toLowerCase();
+    if (!name || !email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setErrorMessage('PARTICIPANT ERROR: Enter a full name and valid email address.');
+      return;
+    }
+    if (participants.some(person => person.email.toLowerCase() === email)) {
+      setErrorMessage('DUPLICATE EMAIL: Add each person once, then assign that person to multiple event rosters using the checkboxes.');
+      return;
+    }
+    const person: ParticipantDraft = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      full_name: name,
+      email,
+      phone: memberPhone.trim(),
+      academic_year: memberYear,
+    };
+    setParticipants(current => [...current, person]);
+    setMemberName('');
+    setMemberEmail('');
+    setMemberPhone('');
+  };
+
+  const handleRemoveParticipant = (participantId: string) => {
+    setParticipants(current => current.filter(person => person.id !== participantId));
+    setEventRosterIds(current => Object.fromEntries(
+      Object.entries(current).map(([eventId, ids]) => [eventId, ids.filter(id => id !== participantId)])
+    ));
+  };
+
+  const handleRosterToggle = (eventId: string, participantId: string) => {
+    setEventRosterIds(current => {
+      const roster = current[eventId] ?? [];
+      const nextRoster = roster.includes(participantId)
+        ? roster.filter(id => id !== participantId)
+        : [...roster, participantId];
+      return { ...current, [eventId]: nextRoster };
+    });
+  };
+
+  const handleLookupReferralId = async () => {
     setLookupMessage(null);
     const cleanId = referralIdInput.trim().toUpperCase();
     if (!cleanId) return;
-
-    const existingRecord = MOCK_REGISTRATION_DB[cleanId];
-    if (existingRecord) {
-      setOperativeName(existingRecord.name);
-      setOperativeCollege(existingRecord.college);
-      setOperativeDepartment(existingRecord.department);
-      setOperativeYear(existingRecord.year);
-      setOperativeEmail(existingRecord.email);
-      setRegType(existingRecord.regType);
-      setSelectedEvents(existingRecord.selectedEvents);
-      setCurrentPass(existingRecord);
-      triggerPrinterMechanism(existingRecord);
-      setLookupMessage(`OPERATIVE IDENTIFIED: Loaded data for ${existingRecord.name}`);
-      soundEngine.playHoverPulse();
-    } else {
-      setLookupMessage("ID NOT FOUND: Verify clearance serial or submit registration.");
+    if (!user) {
+      setLookupMessage('SIGN IN REQUIRED: Sign in with the account used for this registration.');
+      return;
     }
+    const { data, error } = await supabase
+      .from('registrations')
+      .select(`id,registration_code,college_name,department_name,registration_type,status,created_at,
+        registration_participants(full_name,email,academic_year),
+        event_entries(event_id,events(title)),
+        payments(method,status,amount,currency)`)
+      .eq('registration_code', cleanId)
+      .maybeSingle();
+    if (error) {
+      console.error('[AF2K27] Registration lookup failed:', error);
+      setLookupMessage('LOOKUP ERROR: Could not retrieve this registration. Please try again.');
+      return;
+    }
+    if (!data) {
+      setLookupMessage('ID NOT FOUND OR NOT ACCESSIBLE: Sign in with the account that submitted this registration.');
+      return;
+    }
+    const people = (data.registration_participants ?? []) as Array<{ full_name: string; email: string | null; academic_year: string | null }>;
+    const eventRows = (data.event_entries ?? []) as Array<{ event_id: string; events: { title: string } | null }>;
+    const payment = (data.payments ?? [])[0] as { method: string; status: RegistrationRecord['paymentStatus']; amount: number; currency: string } | undefined;
+    const record: RegistrationRecord = {
+      passCode: data.registration_code,
+      name: people[0]?.full_name ?? 'Registered Participant',
+      college: data.college_name,
+      department: data.department_name,
+      year: people[0]?.academic_year ?? '—',
+      email: people[0]?.email ?? '',
+      regType: data.registration_type === 'TEAM' ? 'team' : 'individual',
+      paymentMode: payment?.method === 'ON_SPOT' ? 'onspot' : 'online',
+      paymentStatus: payment?.status ?? 'PENDING',
+      selectedEvents: eventRows.map(row => row.events?.title ?? row.event_id),
+      registeredAt: data.created_at,
+      participantCount: people.length,
+      amount: Number(payment?.amount ?? 0),
+    };
+    setCurrentPass(record);
+    triggerPrinterMechanism(record);
+    setLookupMessage(`REGISTRATION FOUND: ${record.passCode} — ${record.participantCount} participant(s).`);
+    soundEngine.playHoverPulse();
   };
 
-  const getDepartmentRegistrationCount = (collegeName: string, deptName: string): number => {
-    const targetCollege = normalizeString(collegeName);
-    const targetDept = normalizeString(deptName);
+  const handleGeneratePass = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMessage(null);
 
-    return Object.values(MOCK_REGISTRATION_DB).filter(record => {
-      return (
-        normalizeString(record.college) === targetCollege &&
-        normalizeString(record.department) === targetDept
-      );
-    }).length;
+    if (authLoading || roleLoading) {
+      setErrorMessage('AUTHENTICATION CHECK IN PROGRESS. Please wait a moment.');
+      return;
+    }
+    if (!user || role !== 'PARTICIPANT') {
+      setErrorMessage('SIGN-IN REQUIRED: Sign in with a Participant account before submitting a registration.');
+      return;
+    }
+    if (!operativeCollege.trim() || !operativeDepartment.trim()) {
+      setErrorMessage('TEAM DETAILS REQUIRED: College and department are mandatory.');
+      return;
+    }
+    if (selectedEvents.length === 0) {
+      setErrorMessage('SELECTION ERROR: Choose one Flagship event, or one Technical and one Non-Technical event.');
+      return;
+    }
+    if (participants.length === 0) {
+      setErrorMessage('PARTICIPANT ERROR: Add the participants before assigning event rosters.');
+      return;
+    }
+
+    const selectedEventObjects = selectedEvents
+      .map(title => SYMPOSIUM_CONFIG.events.find(item => item.title === title))
+      .filter((item): item is SymposiumEvent => Boolean(item));
+    const selectedRules = selectedEventObjects.map(item => getEventRule(item.id)).filter((item): item is RegistrationEventRule => Boolean(item));
+    const hasFlagship = selectedRules.some(rule => rule.is_flagship);
+    const validEventCombination = hasFlagship
+      ? selectedRules.length === 1
+      : selectedRules.length === 2 &&
+        selectedRules.filter(rule => rule.category === 'TECHNICAL').length === 1 &&
+        selectedRules.filter(rule => rule.category === 'NON-TECHNICAL').length === 1;
+    if (!validEventCombination) {
+      setErrorMessage('EVENT RULE ERROR: Choose one Flagship event alone, or exactly one Technical and one Non-Technical event.');
+      return;
+    }
+
+    let payloadEvents: Array<{
+      event_id: string;
+      participants: Array<{ full_name: string; email: string; phone: string | null; academic_year: string }>;
+    }>;
+    try {
+      payloadEvents = selectedEventObjects.map(event => {
+        const rule = getEventRule(event.id);
+        const rosterIds = eventRosterIds[event.id] ?? [];
+        const roster = rosterIds
+          .map(id => participants.find(person => person.id === id))
+          .filter((person): person is ParticipantDraft => Boolean(person));
+        if (!rule || roster.length < rule.min_team_size || roster.length > rule.max_team_size) {
+          throw new Error(`${event.title}: assign ${rule?.min_team_size ?? '?'} to ${rule?.max_team_size ?? '?'} participants before submitting.`);
+        }
+        return {
+          event_id: event.id,
+          participants: roster.map(person => ({
+            full_name: person.full_name,
+            email: person.email,
+            phone: person.phone || null,
+            academic_year: person.academic_year,
+          })),
+        };
+      });
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Please check each event roster.');
+      return;
+    }
+
+    const uniquePeople = new Map<string, ParticipantDraft>();
+    payloadEvents.forEach(event => event.participants.forEach(person => {
+      const matchingPerson = participants.find(item => item.email.toLowerCase() === person.email.toLowerCase());
+      if (matchingPerson) uniquePeople.set(person.email.toLowerCase(), matchingPerson);
+    }));
+    const participantCount = uniquePeople.size;
+    if (participantCount === 0) {
+      setErrorMessage('ROSTER ERROR: At least one participant must be assigned to an event.');
+      return;
+    }
+
+    const registrationPayload = {
+      college_name: operativeCollege.trim(),
+      department_name: operativeDepartment.trim(),
+      payment_method: paymentMode,
+      events: payloadEvents,
+    };
+
+    setIsSubmitting(true);
+    try {
+      const { data, error } = await supabase.functions.invoke('submit-registration', {
+        body: { registration: registrationPayload },
+      });
+      if (error) {
+        let message = error.message || 'Registration submission failed.';
+        try {
+          const context = (error as any).context;
+          if (context && typeof context.json === 'function') {
+            const body = await context.json();
+            if (body?.error) message = body.error;
+          }
+        } catch { /* keep the original function error */ }
+        throw new Error(message);
+      }
+      if (data?.error) throw new Error(data.error);
+      const saved = data?.registration;
+      if (!saved?.registration_code) throw new Error('The server did not return a registration code. No pass was printed.');
+
+      const primary = Array.from(uniquePeople.values())[0];
+      const record: RegistrationRecord = {
+        passCode: saved.registration_code,
+        name: primary.full_name,
+        college: saved.college_name,
+        department: saved.department_name,
+        year: primary.academic_year,
+        email: primary.email,
+        regType: participantCount > 1 ? 'team' : 'individual',
+        paymentMode,
+        paymentStatus: saved.payment_status,
+        selectedEvents: selectedEventObjects.map(event => event.title),
+        registeredAt: new Date().toISOString(),
+        participantCount: Number(saved.participant_count ?? participantCount),
+        amount: Number(saved.amount ?? participantCount * 250),
+      };
+      setCurrentPass(record);
+      triggerPrinterMechanism(record);
+      setLookupMessage(`REGISTRATION SAVED: ${record.passCode}. Payment status: ${record.paymentStatus}.`);
+    } catch (error) {
+      console.error('[AF2K27] Registration submission failed:', error);
+      setErrorMessage(error instanceof Error ? error.message : 'Registration failed. Please try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const triggerPrinterMechanism = (record: RegistrationRecord) => {
@@ -389,56 +595,6 @@ export function App() {
         );
       }
     }, 1800);
-  };
-
-  const handleGeneratePass = (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMessage(null);
-
-    if (!operativeName || !operativeCollege || !operativeDepartment || !operativeEmail) {
-      setErrorMessage("TELEMETRY ERROR: Operative name, institution, department, and email are mandatory.");
-      return;
-    }
-
-    if (selectedEvents.length === 0) {
-      setErrorMessage("SELECTION ERROR: Choose at least one valid event dossier.");
-      return;
-    }
-
-    const hasLargeTeamEvent = selectedEvents.some(ev => isFlagshipEvent('', ev) || isSpecialTeamEvent(ev));
-    if (regType === 'individual' && hasLargeTeamEvent) {
-      setErrorMessage("PROTOCOL ERROR: Flagship events require team squad registration.");
-      return;
-    }
-
-    const currentDeptCount = getDepartmentRegistrationCount(operativeCollege, operativeDepartment);
-    if (currentDeptCount >= 26) {
-      setErrorMessage(
-        `QUOTA EXCEEDED: ${operativeDepartment.trim()} at ${operativeCollege.trim()} has reached the 26-operative limit.`
-      );
-      return;
-    }
-
-    const randomDigits = Math.floor(100 + Math.random() * 900);
-    const generatedCode = `HK-2K27-${randomDigits}`;
-
-    const newRecord: RegistrationRecord = {
-      passCode: generatedCode,
-      name: operativeName,
-      college: operativeCollege,
-      department: operativeDepartment,
-      year: operativeYear,
-      email: operativeEmail,
-      regType,
-      paymentMode,
-      paymentStatus: paymentMode === 'online' ? 'COMPLETED' : 'PENDING_ONSPOT',
-      selectedEvents,
-      registeredAt: new Date().toISOString().split('T')[0],
-    };
-
-    MOCK_REGISTRATION_DB[generatedCode] = newRecord;
-    setCurrentPass(newRecord);
-    triggerPrinterMechanism(newRecord);
   };
 
   const handleTearOffReceipt = () => {
@@ -927,142 +1083,151 @@ export function App() {
                 </div>
               )}
 
-              <form onSubmit={handleGeneratePass} className="mt-6 space-y-4 font-mono text-xs">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-[#8A8D93] mb-1">OPERATIVE FULL NAME *</label>
-                    <input
-                      type="text"
-                      required
-                      value={operativeName}
-                      onChange={(e) => setOperativeName(e.target.value)}
-                      placeholder="e.g. Dustin Henderson"
-                      className="w-full px-3.5 py-3 bg-[#12161F] border border-white/20 text-[#EBE6DC] focus:border-[#E71D36] focus:outline-none"
-                    />
+              <form onSubmit={handleGeneratePass} className="mt-6 space-y-5 font-mono text-xs">
+                {!user ? (
+                  <div className="p-3 border border-[#E71D36]/60 bg-[#E71D36]/10 text-[#ff9aa6]">
+                    SIGN IN WITH A PARTICIPANT ACCOUNT USING THE AUTH PANEL BEFORE REGISTERING.
                   </div>
+                ) : (
+                  <div className="p-3 border border-[#00F0FF]/40 bg-black/40 text-[#00F0FF]">
+                    AUTHENTICATED: {user.email} · ROLE: {role ?? (roleLoading ? 'VERIFYING…' : 'NOT ASSIGNED')}
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-[#8A8D93] mb-1">INSTITUTION / COLLEGE *</label>
-                    <input
-                      type="text"
-                      required
-                      value={operativeCollege}
-                      onChange={(e) => setOperativeCollege(e.target.value)}
+                    <input type="text" required value={operativeCollege}
+                      onChange={e => setOperativeCollege(e.target.value)}
                       placeholder="e.g. Bishop Heber College"
-                      className="w-full px-3.5 py-3 bg-[#12161F] border border-white/20 text-[#EBE6DC] focus:border-[#E71D36] focus:outline-none"
-                    />
+                      className="w-full px-3.5 py-3 bg-[#12161F] border border-white/20 text-[#EBE6DC] focus:border-[#E71D36] focus:outline-none" />
                   </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div>
                     <label className="block text-[#8A8D93] mb-1">DEPARTMENT *</label>
-                    <input
-                      type="text"
-                      required
-                      value={operativeDepartment}
-                      onChange={(e) => setOperativeDepartment(e.target.value)}
+                    <input type="text" required value={operativeDepartment}
+                      onChange={e => setOperativeDepartment(e.target.value)}
                       placeholder="e.g. Data Science"
-                      className="w-full px-3.5 py-3 bg-[#12161F] border border-white/20 text-[#EBE6DC] focus:border-[#E71D36] focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[#8A8D93] mb-1">ACADEMIC YEAR *</label>
-                    <select
-                      value={operativeYear}
-                      onChange={(e) => setOperativeYear(e.target.value)}
-                      className="w-full px-3.5 py-3 bg-[#12161F] border border-white/20 text-[#EBE6DC] focus:border-[#E71D36] focus:outline-none"
-                    >
-                      <option value="UG I">UG I</option>
-                      <option value="UG II">UG II</option>
-                      <option value="UG III">UG III</option>
-                      <option value="UG IV">UG IV</option>
-                      <option value="PG I">PG I</option>
-                      <option value="PG II">PG II</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-[#8A8D93] mb-1">REGISTRATION TYPE *</label>
-                    <select
-                      value={regType}
-                      onChange={(e) => setRegType(e.target.value as 'individual' | 'team')}
-                      className="w-full px-3.5 py-3 bg-[#12161F] border border-white/20 text-[#EBE6DC] focus:border-[#E71D36] focus:outline-none"
-                    >
-                      <option value="individual">Solo Operative</option>
-                      <option value="team">Team Squad</option>
-                    </select>
+                      className="w-full px-3.5 py-3 bg-[#12161F] border border-white/20 text-[#EBE6DC] focus:border-[#E71D36] focus:outline-none" />
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-[#8A8D93] mb-1">COMMUNICATION EMAIL *</label>
-                    <input
-                      type="email"
-                      required
-                      value={operativeEmail}
-                      onChange={(e) => setOperativeEmail(e.target.value)}
-                      placeholder="analytixfest2k27@gmail.com"
-                      className="w-full px-3.5 py-3 bg-[#12161F] border border-white/20 text-[#EBE6DC] focus:border-[#E71D36] focus:outline-none"
-                    />
+                <div className="border border-white/15 bg-black/40 p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <div className="text-[#00F0FF] font-bold tracking-widest">SQUAD ROSTER</div>
+                      <p className="text-[10px] text-[#8A8D93] mt-1">Add each person once. Assign the same person to both events when required.</p>
+                    </div>
+                    <span className="text-[#00F0FF]">{participants.length} ADDED</span>
                   </div>
-                  <div>
-                    <label className="block text-[#8A8D93] mb-1">PAYMENT METHOD *</label>
-                    <select
-                      value={paymentMode}
-                      onChange={(e) => setPaymentMode(e.target.value as 'online' | 'onspot')}
-                      className="w-full px-3.5 py-3 bg-[#12161F] border border-white/20 text-[#EBE6DC] focus:border-[#E71D36] focus:outline-none"
-                    >
-                      <option value="online">Online Payment (Instant Verification)</option>
-                      <option value="onspot">On-Spot Check-In Desk</option>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <input value={memberName} onChange={e => setMemberName(e.target.value)} placeholder="FULL NAME *"
+                      className="px-3 py-2.5 bg-[#12161F] border border-white/20 text-[#EBE6DC] focus:border-[#00F0FF] outline-none" />
+                    <input type="email" value={memberEmail} onChange={e => setMemberEmail(e.target.value)} placeholder="EMAIL ADDRESS *"
+                      className="px-3 py-2.5 bg-[#12161F] border border-white/20 text-[#EBE6DC] focus:border-[#00F0FF] outline-none" />
+                    <input value={memberPhone} onChange={e => setMemberPhone(e.target.value)} placeholder="PHONE (OPTIONAL)"
+                      className="px-3 py-2.5 bg-[#12161F] border border-white/20 text-[#EBE6DC] focus:border-[#00F0FF] outline-none" />
+                    <select value={memberYear} onChange={e => setMemberYear(e.target.value)}
+                      className="px-3 py-2.5 bg-[#12161F] border border-white/20 text-[#EBE6DC] focus:border-[#00F0FF] outline-none">
+                      <option value="UG I">UG I</option><option value="UG II">UG II</option><option value="UG III">UG III</option>
+                      <option value="UG IV">UG IV</option><option value="PG I">PG I</option><option value="PG II">PG II</option>
                     </select>
                   </div>
+                  <button type="button" onClick={handleAddParticipant}
+                    className="px-4 py-2 border border-[#00F0FF]/70 text-[#00F0FF] hover:bg-[#00F0FF]/10 font-bold tracking-wider">
+                    + ADD PARTICIPANT
+                  </button>
+                  {participants.length > 0 && (
+                    <div className="space-y-2 pt-2">
+                      {participants.map((person, index) => (
+                        <div key={person.id} className="flex items-center justify-between gap-3 p-2 bg-[#12161F] border border-white/10">
+                          <div className="min-w-0">
+                            <div className="text-[#EBE6DC] font-bold">{index + 1}. {person.full_name}</div>
+                            <div className="text-[10px] text-[#8A8D93] truncate">{person.email} · {person.academic_year}</div>
+                          </div>
+                          <button type="button" onClick={() => handleRemoveParticipant(person.id)} className="text-[#ff8090] hover:text-white px-2 py-1">REMOVE</button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 <div>
-                  <label className="block text-[#8A8D93] mb-2">
-                    SELECT DOSSIERS / EVENTS (Max 1 Tech & 1 Non-Tech OR 1 Flagship)
-                  </label>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto p-2 bg-black/40 border border-white/10">
-                    {SYMPOSIUM_CONFIG.events.map((ev) => {
+                  <label className="block text-[#8A8D93] mb-2">SELECT DOSSIERS / EVENTS (ONE TECH + ONE NON-TECH OR ONE FLAGSHIP)</label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-56 overflow-y-auto p-2 bg-black/40 border border-white/10">
+                    {SYMPOSIUM_CONFIG.events.map(ev => {
+                      const rule = getEventRule(ev.id);
                       const isSelected = selectedEvents.includes(ev.title);
                       return (
-                        <button
-                          key={ev.id}
-                          type="button"
+                        <button key={ev.id} type="button" disabled={!rule}
                           onClick={() => handleEventToggle(ev.title, ev.id, ev.category)}
-                          className={`p-2.5 text-left border transition-all flex items-center justify-between ${
-                            isSelected
-                              ? 'bg-[#E71D36]/30 border-[#E71D36] text-white font-bold'
-                              : 'bg-[#12161F] border-white/10 text-[#8A8D93] hover:border-[#00F0FF]'
-                          }`}
-                        >
-                          <span className="truncate">{ev.title}</span>
-                          <span className="text-[10px] uppercase px-1.5 py-0.5 bg-black/60 border border-white/10 text-[#00F0FF]">
-                            {ev.category}
-                          </span>
+                          className={`p-2.5 text-left border transition-all flex items-center justify-between disabled:opacity-40 ${
+                            isSelected ? 'bg-[#E71D36]/30 border-[#E71D36] text-white font-bold' : 'bg-[#12161F] border-white/10 text-[#8A8D93] hover:border-[#00F0FF]'
+                          }`}>
+                          <span className="truncate">{ev.title}{rule?.is_flagship ? ' · FLAGSHIP' : ''}</span>
+                          <span className="text-[10px] uppercase px-1.5 py-0.5 bg-black/60 border border-white/10 text-[#00F0FF]">{ev.category}</span>
                         </button>
                       );
                     })}
                   </div>
+                  {!eventRules.length && <p className="text-[10px] text-amber-300 mt-2">Loading event rules from Supabase…</p>}
+                </div>
+
+                {selectedEvents.map(title => {
+                  const event = SYMPOSIUM_CONFIG.events.find(item => item.title === title);
+                  if (!event) return null;
+                  const rule = getEventRule(event.id);
+                  const rosterIds = eventRosterIds[event.id] ?? [];
+                  return (
+                    <div key={event.id} className="p-3 border border-[#00F0FF]/40 bg-black/40 space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-[#00F0FF] font-bold">{event.title}</span>
+                        <span className="text-[10px] text-[#8A8D93]">REQUIRED: {rule?.min_team_size}–{rule?.max_team_size} · ASSIGNED: {rosterIds.length}</span>
+                      </div>
+                      {participants.length === 0 ? <p className="text-[#ff9aa6]">Add participants above, then assign them to this event.</p> : (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          {participants.map(person => (
+                            <label key={person.id} className="flex items-center gap-2 p-2 bg-[#12161F] border border-white/10 cursor-pointer">
+                              <input type="checkbox" checked={rosterIds.includes(person.id)} onChange={() => handleRosterToggle(event.id, person.id)} />
+                              <span className="min-w-0"><span className="block text-[#EBE6DC]">{person.full_name}</span><span className="block text-[9px] text-[#8A8D93] truncate">{person.email}</span></span>
+                            </label>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-[#8A8D93] mb-1">PAYMENT METHOD *</label>
+                    <select value={paymentMode} onChange={e => setPaymentMode(e.target.value as 'online' | 'onspot')}
+                      className="w-full px-3.5 py-3 bg-[#12161F] border border-white/20 text-[#EBE6DC] focus:border-[#E71D36] focus:outline-none">
+                      <option value="online">Online Payment — Awaiting Verification</option>
+                      <option value="onspot">On-Spot Payment — Pay at Desk</option>
+                    </select>
+                  </div>
+                  <div className="p-3 border border-[#00F0FF]/30 bg-black/50 flex flex-col justify-center">
+                    <span className="text-[10px] text-[#8A8D93]">UNIQUE PARTICIPANTS / ESTIMATED FEE</span>
+                    <span className="text-lg text-[#00F0FF] font-bold">
+                      {new Set(selectedEvents.flatMap(title => {
+                        const event = SYMPOSIUM_CONFIG.events.find(item => item.title === title);
+                        return eventRosterIds[event?.id ?? ''] ?? [];
+                      })).size} × ₹250 = ₹{new Set(selectedEvents.flatMap(title => {
+                        const event = SYMPOSIUM_CONFIG.events.find(item => item.title === title);
+                        return eventRosterIds[event?.id ?? ''] ?? [];
+                      })).size * 250}
+                    </span>
+                    <span className="text-[9px] text-[#8A8D93]">Shared members are charged only once. Online payments remain PENDING until verified.</span>
+                  </div>
                 </div>
 
                 <div className="pt-3 flex flex-wrap items-center gap-4">
-                  <button
-                    type="submit"
-                    disabled={isPrinting}
-                    className="px-7 py-4 bg-[#E71D36] hover:bg-[#ff223d] text-white font-bold tracking-[0.2em] uppercase shadow-neon flex items-center gap-2 transition-all disabled:opacity-50"
-                  >
-                    <Printer className="w-4 h-4" />
-                    <span>PRINT THERMAL BADGE PASS</span>
+                  <button type="submit" disabled={isPrinting || isSubmitting || authLoading || roleLoading}
+                    className="px-7 py-4 bg-[#E71D36] hover:bg-[#ff223d] text-white font-bold tracking-[0.2em] uppercase shadow-neon flex items-center gap-2 transition-all disabled:opacity-50">
+                    <Printer className="w-4 h-4" /><span>{isSubmitting ? 'SAVING REGISTRATION…' : 'SUBMIT & PRINT THERMAL PASS'}</span>
                   </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setRulebookOpen(true)}
-                    className="px-5 py-4 border border-white/20 hover:border-[#00F0FF] text-[#EBE6DC] tracking-widest uppercase"
-                  >
-                    VIEW RULEBOOK
-                  </button>
+                  <button type="button" onClick={() => setRulebookOpen(true)}
+                    className="px-5 py-4 border border-white/20 hover:border-[#00F0FF] text-[#EBE6DC] tracking-widest uppercase">VIEW RULEBOOK</button>
                 </div>
               </form>
             </div>
@@ -1144,6 +1309,17 @@ export function App() {
                           </div>
                         </div>
 
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <div className="text-[9px] text-gray-500 uppercase">UNIQUE PARTICIPANTS</div>
+                            <div className="font-bold">{currentPass.participantCount}</div>
+                          </div>
+                          <div>
+                            <div className="text-[9px] text-gray-500 uppercase">REGISTRATION FEE</div>
+                            <div className="font-bold">₹{currentPass.amount}</div>
+                          </div>
+                        </div>
+
                         <div>
                           <div className="text-[9px] text-gray-500 uppercase">CASE FILES (EVENTS)</div>
                           <div className="font-bold text-[11px]">
@@ -1153,7 +1329,7 @@ export function App() {
 
                         <div className="pt-2 border-t border-dashed border-gray-300 flex items-center justify-between">
                           <span className="text-[10px] text-gray-500">PAYMENT STATUS:</span>
-                          <span className="text-xs font-bold text-emerald-700">
+                          <span className={`text-xs font-bold ${currentPass.paymentStatus === 'PAID' ? 'text-emerald-700' : 'text-amber-700'}`}>
                             {currentPass.paymentStatus}
                           </span>
                         </div>
@@ -1162,7 +1338,7 @@ export function App() {
                       <div className="pt-2 border-t border-black/20 text-center flex flex-col items-center">
                         <QrCode className="w-12 h-12 text-black" />
                         <span className="text-[8px] text-gray-500 tracking-widest mt-1">
-                          VALIDATED FOR SYMPOSIUM ENTRY
+                          REGISTRATION RECEIPT · PRESENT WITH PAYMENT PROOF
                         </span>
                       </div>
 

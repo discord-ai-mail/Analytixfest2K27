@@ -127,7 +127,7 @@ export const SYMPOSIUM_CONFIG = {
       artifactType: 'CLOCK',
       timing: '10:30 AM – 04:30 PM',
       venue: 'Old Auditorium Lab',
-      teamSize: '4 – 5 Operatives',
+      teamSize: '3 – 4 Operatives',
       prizePool: 'Winner & Runner-Up Shields + Certificates of Appreciation',
       shortDesc:
         '4-hour non-stop data science ideathon with real-world datasets, predictive modeling, and machine learning challenges.',
@@ -145,34 +145,7 @@ export const SYMPOSIUM_CONFIG = {
       ],
       registrationUrl: '#register-pass',
     },
-    {
-      id: 'cerebro-code',
-      caseCode: 'BUG FLAYER',
-      title: 'CEREBRO CODE',
-      codename: 'Debugging & Syntax Extermination',
-      category: 'TECHNICAL',
-      artifactType: 'CRT',
-      timing: '10:30 AM – 01:00 PM',
-      venue: 'CS Lab 1 & 2, PG Block',
-      teamSize: '2 Operatives',
-      prizePool: 'Winner & Runner-Up Shields + Certificates of Appreciation',
-      shortDesc:
-        'Round 1 & 2 debugging, syntax extermination, and algorithmic code correction under pressure.',
-      fullDescription:
-        'Locate critical syntax bugs, logic errors, and memory leaks planted inside Hawkins Lab communication scripts before the signal collapses into the Upside Down. Winners and Runners-Up receive shields and Certificates of Appreciation.',
-      rules: [
-        'Round 1 covers rapid syntax debugging and output prediction across Java, and Python.',
-        'Round 2 advances qualifying teams to live algorithmic bug repair and optimization.',
-        'No external internet access, generative AI assistants, or personal flash drives permitted.',
-        'Ties resolved by total time taken and test case execution coverage.'
-      ],
-      coordinators: [
-        { name: 'Aravinthan G', phone: '+918344476965', telUri: 'tel:+918344476965' },
-        { name: 'Amala Binisha', phone: '+919363477258', telUri: 'tel:+919363477258' }
-      ],
-      registrationUrl: '#register-pass',
-    },
-    {
+     {
       id: 'hawkins-lab-dossier',
       caseCode: 'PAPER PRESENTATION',
       title: 'HAWKINS LAB DOSSIER',
@@ -199,6 +172,61 @@ export const SYMPOSIUM_CONFIG = {
       ],
       registrationUrl: '#register-pass',
     },
+   
+    {
+      id: 'cerebro-code',
+      caseCode: 'BUG FLAYER',
+      title: 'CEREBRO CODE',
+      codename: 'Debugging & Syntax Extermination',
+      category: 'TECHNICAL',
+      artifactType: 'CRT',
+      timing: '10:30 AM – 01:00 PM',
+      venue: 'CS Lab 1 & 2, PG Block',
+      teamSize: '1 – 2 Operatives',
+      prizePool: 'Winner & Runner-Up Shields + Certificates of Appreciation',
+      shortDesc:
+        'Round 1 & 2 debugging, syntax extermination, and algorithmic code correction under pressure.',
+      fullDescription:
+        'Locate critical syntax bugs, logic errors, and memory leaks planted inside Hawkins Lab communication scripts before the signal collapses into the Upside Down. Winners and Runners-Up receive shields and Certificates of Appreciation.',
+      rules: [
+        'Round 1 covers rapid syntax debugging and output prediction across Java, and Python.',
+        'Round 2 advances qualifying teams to live algorithmic bug repair and optimization.',
+        'No external internet access, generative AI assistants, or personal flash drives permitted.',
+        'Ties resolved by total time taken and test case execution coverage.'
+      ],
+      coordinators: [
+        { name: 'Aravinthan G', phone: '+918344476965', telUri: 'tel:+918344476965' },
+        { name: 'Amala Binisha', phone: '+919363477258', telUri: 'tel:+919363477258' }
+      ],
+      registrationUrl: '#register-pass',
+    },
+     {
+      id: 'the-hellfire-query',
+      caseCode: 'DATA INVESTIGATION',
+      title: 'HELLFIRE QUERY',
+      codename: 'SQL Murder Mystery',
+      category: 'TECHNICAL',
+      artifactType: 'COMPASS',
+      timing: '10:30 AM – 01:00 PM',
+      venue: 'CS Lab 3, PG Block',
+      teamSize: '1 – 2 Operatives',
+      prizePool: 'Winner & Runner-Up Shields + Certificates of Appreciation',
+      shortDesc:
+        'Solve the Hawkins police murder mystery using advanced SQL queries.',
+      fullDescription:
+        'A classified crime scene database has been unsealed. Write nested queries, joins, window functions, and aggregations to connect clues, eliminate suspects, and reconstruct the sequence of events.',
+      rules: [
+        'Schema documentation and relational tables provided at the start of the round.',
+        'Operatives must write valid SQL queries to extract the required forensic evidence.',
+        'Shortest query execution and accuracy in cracking suspect identities decide ranking.'
+      ],
+      coordinators: [
+        { name: 'Thirupugazh', phone: '+918870664958', telUri: 'tel:+918870664958' },
+        { name: 'Yogalakshmi', phone: '+916374873809', telUri: 'tel:+916374873809' }
+      ],
+      registrationUrl: '#register-pass',
+    },
+   
     {
       id: 'web-of-vecna',
       caseCode: 'AI Image',
@@ -225,32 +253,59 @@ export const SYMPOSIUM_CONFIG = {
       ],
       registrationUrl: '#register-pass',
     },
-    {
-      id: 'the-hellfire-query',
-      caseCode: 'DATA INVESTIGATION',
-      title: 'HELLFIRE QUERY',
-      codename: 'SQL Murder Mystery',
-      category: 'TECHNICAL',
-      artifactType: 'COMPASS',
-      timing: '10:30 AM – 01:00 PM',
-      venue: 'CS Lab 3, PG Block',
-      teamSize: '1 – 2 Operatives',
+     {
+      id: 'palace-arcade-draft',
+      caseCode: 'FRANCHISE AUCTION',
+      title: 'ARCADE DRAFT',
+      codename: 'Tactical Draft Auction',
+      category: 'NON-TECHNICAL',
+      artifactType: 'D20',
+      timing: '01:45 PM – 03:45 PM',
+      venue: 'Multipurpose Auditorium',
+      teamSize: '2 Operatives',
       prizePool: 'Winner & Runner-Up Shields + Certificates of Appreciation',
       shortDesc:
-        'Solve the Hawkins police murder mystery using advanced SQL queries.',
+        'Manage a fixed virtual purse to bid on elite coder assets, machine learning specialists, and data analysts to assemble the ultimate Hawkins championship squad.',
       fullDescription:
-        'A classified crime scene database has been unsealed. Write nested queries, joins, window functions, and aggregations to connect clues, eliminate suspects, and reconstruct the sequence of events.',
+        'An intense tactical auction round where teams manage virtual currency budgets, deploy bidding strategies, and optimize squad composition across specialized skill domains.',
       rules: [
-        'Schema documentation and relational tables provided at the start of the round.',
-        'Operatives must write valid SQL queries to extract the required forensic evidence.',
-        'Shortest query execution and accuracy in cracking suspect identities decide ranking.'
+        'Fixed starting purse provided to all registered bidding consortiums.',
+        'Bidding beyond available credits or violating draft rules incurs immediate penalty points.',
+        'Highest composite team performance score determines the auction champions.'
       ],
       coordinators: [
-        { name: 'Thirupugazh', phone: '+918870664958', telUri: 'tel:+918870664958' },
-        { name: 'Yogalakshmi', phone: '+916374873809', telUri: 'tel:+916374873809' }
+        { name: 'Bhuvaneshwaran', phone: '+916374239010', telUri: 'tel:+916374239010' },
+        { name: 'Vijay', phone: '+91 6382243451', telUri: 'tel:+916382243451' }
       ],
       registrationUrl: '#register-pass',
     },
+     {
+      id: 'hellfire-boardroom',
+      caseCode: 'CORPORATE WALK',
+      title: 'HELLFIRE BOARDROOM',
+      codename: 'Corporate Poise & Executive Walk',
+      category: 'NON-TECHNICAL',
+      artifactType: 'CLOCK',
+      timing: '01:45 PM – 03:45 PM',
+      venue: 'Classroom 304, 3rd Floor, Admin Block',
+      teamSize: '1 – 2 Operatives',
+      prizePool: 'Winner & Runner-Up Shields + Certificates of Appreciation',
+      shortDesc:
+        'Suit up in formal 80s corporate attire and showcase boardroom negotiation and professional poise before the Hawkins executive panel.',
+      fullDescription:
+        'Step onto the corporate stage wearing formal attire to navigate sudden boardroom crises, defend leadership decisions, and display executive confidence.',
+      rules: [
+        'Mandatory formal dress code; 80s corporate elegance encouraged.',
+        'Judged on corporate demeanor, walk, impromptu verbal rebuttal, and stage poise.',
+        'Jury panel questions are authoritative and final.'
+      ],
+      coordinators: [
+        { name: 'Afreen', phone: '+918220377660', telUri: 'tel:+918220377660' },
+        { name: 'Thanusiya', phone: '+918667319551', telUri: 'tel:+918667319551' }
+      ],
+      registrationUrl: '#register-pass',
+    },
+   
     {
       id: 'surfer-boy-pitch',
       caseCode: 'AD-ZAP',
@@ -303,58 +358,7 @@ export const SYMPOSIUM_CONFIG = {
       ],
       registrationUrl: '#register-pass',
     },
-    {
-      id: 'hellfire-boardroom',
-      caseCode: 'CORPORATE WALK',
-      title: 'HELLFIRE BOARDROOM',
-      codename: 'Corporate Poise & Executive Walk',
-      category: 'NON-TECHNICAL',
-      artifactType: 'CLOCK',
-      timing: '01:45 PM – 03:45 PM',
-      venue: 'Classroom 304, 3rd Floor, Admin Block',
-      teamSize: '1 – 2 Operatives',
-      prizePool: 'Winner & Runner-Up Shields + Certificates of Appreciation',
-      shortDesc:
-        'Suit up in formal 80s corporate attire and showcase boardroom negotiation and professional poise before the Hawkins executive panel.',
-      fullDescription:
-        'Step onto the corporate stage wearing formal attire to navigate sudden boardroom crises, defend leadership decisions, and display executive confidence.',
-      rules: [
-        'Mandatory formal dress code; 80s corporate elegance encouraged.',
-        'Judged on corporate demeanor, walk, impromptu verbal rebuttal, and stage poise.',
-        'Jury panel questions are authoritative and final.'
-      ],
-      coordinators: [
-        { name: 'Afreen', phone: '+918220377660', telUri: 'tel:+918220377660' },
-        { name: 'Thanusiya', phone: '+918667319551', telUri: 'tel:+918667319551' }
-      ],
-      registrationUrl: '#register-pass',
-    },
-    {
-      id: 'palace-arcade-draft',
-      caseCode: 'FRANCHISE AUCTION',
-      title: 'ARCADE DRAFT',
-      codename: 'Tactical Draft Auction',
-      category: 'NON-TECHNICAL',
-      artifactType: 'D20',
-      timing: '01:45 PM – 03:45 PM',
-      venue: 'Multipurpose Auditorium',
-      teamSize: '2 – 3 Operatives',
-      prizePool: 'Winner & Runner-Up Shields + Certificates of Appreciation',
-      shortDesc:
-        'Manage a fixed virtual purse to bid on elite coder assets, machine learning specialists, and data analysts to assemble the ultimate Hawkins championship squad.',
-      fullDescription:
-        'An intense tactical auction round where teams manage virtual currency budgets, deploy bidding strategies, and optimize squad composition across specialized skill domains.',
-      rules: [
-        'Fixed starting purse provided to all registered bidding consortiums.',
-        'Bidding beyond available credits or violating draft rules incurs immediate penalty points.',
-        'Highest composite team performance score determines the auction champions.'
-      ],
-      coordinators: [
-        { name: 'Bhuvaneshwaran', phone: '+916374239010', telUri: 'tel:+916374239010' },
-        { name: 'Vijay', phone: '+91 6382243451', telUri: 'tel:+916382243451' }
-      ],
-      registrationUrl: '#register-pass',
-    },
+   
   ] as SymposiumEvent[],
 
   timeline: [
@@ -464,7 +468,7 @@ export const SYMPOSIUM_CONFIG = {
     studentSecretaries: [
       {
         name: 'Thirumalai Rajan S',
-        role: 'SYMPO HEAD',
+        role: 'President',
         partyRole: 'Symposium Core Head (Eddie Munson)',
         phone: '+919363278829',
         telUri: 'tel:+919363278829',
@@ -474,7 +478,7 @@ export const SYMPOSIUM_CONFIG = {
       },
       {
         name: 'Balaji G',
-        role: 'EXECUTIVE MEMBER',
+        role: 'Secretary',
         partyRole: 'Symposium Core Team (Eleven 011)',
         phone: '+916383136133',
         telUri: 'tel:+916383136133',
@@ -504,7 +508,7 @@ export const SYMPOSIUM_CONFIG = {
   },
     {
         name: 'Kevin Lazarus B',
-        role: 'SUB-EXECUTIVE COMMITEE',
+        role: 'Technical Head',
         partyRole: 'Technical Core and Head (Sadie Sink)',
         phone: '+919043558840',
         telUri: 'tel:+919043558840',
@@ -514,7 +518,7 @@ export const SYMPOSIUM_CONFIG = {
       },
       {
         name: 'Abisheik Ruban C',
-        role: 'DISCIPLINE COMMITTEE',
+        role: 'Discipline Committee',
         partyRole: 'Discpline Committeee (Mike Wheeler)',
         phone: '+919994840041',
         telUri: 'tel:+919994840041',
@@ -526,7 +530,7 @@ export const SYMPOSIUM_CONFIG = {
 
     socials: [
       { label: 'INSTAGRAM: @heber_datascience', href: 'https://instagram.com/heber_datascience' },
-      { label: 'EMAIL: ANALYTIXFEST2K2X@GMAIL.COM', href: 'mailto:analytixfest2k2x@gmail.com?subject=Inquiry%20regarding%20AnalytixFest%202K27' },
+      { label: 'EMAIL: ANALYTIXFEST2K@GMAIL.COM', href: 'mailto:analytixfest2k@gmail.com?subject=Inquiry%20regarding%20AnalytixFest%202K27' },
       { label: 'QUERY C1: +919043558840', href: 'tel:+919043558840' },
       { label: 'QUERY C2: +917010754100', href: 'tel:+917010754100' },
       { label: 'BISHOP HEBER COLLEGE', href: 'https://bhc.edu.in' },

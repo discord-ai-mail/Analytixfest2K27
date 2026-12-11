@@ -521,7 +521,7 @@ const MaxLucasDustinSteveScene: React.FC = () => {
         hoverAnimation=""
         scale={1.3}
         position={[-3.1, 0, 1.4]}
-        rotation={[0, 1.57, 0]}
+        rotation={[0, 3.4, 0]}
         fallback={
           <StylizedHumanoid
             shirtColor="#991B1B"
@@ -533,13 +533,13 @@ const MaxLucasDustinSteveScene: React.FC = () => {
           />
         }
       />
-      <group position={[-3.1, 0, 1.4]} rotation={[0, 1.57, 0]}>
+      <group position={[-3.6, 0, 1.4]} rotation={[0, 5, 0]}>
         <CharacterTag
           name="LUCAS SINCLAIR"
           role="RANGER HAWKINS PARTY"
           quote="Max! Stay with me, I've got you!"
           accent="amber"
-          position={[0, 2.7, 0]}
+          position={[0, 6, 0]}
         />
       </group>
 

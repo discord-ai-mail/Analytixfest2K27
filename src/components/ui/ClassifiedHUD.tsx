@@ -6,6 +6,7 @@ import { SYMPOSIUM_CONFIG } from '../../data/af2k27Data';
 import collegeLogo from '../../assets/college.png';
 import festLogo from '../../assets/logo.png';
 import deptLogo from '../../assets/department.png'
+import AuthWidget from '../auth/AuthWidget';
 
 const SCENE_LABELS: Record<number, { code: string; name: string; sector: string }> = {
   1: { code: 'SCENE 01 ', name: ' THE RIFT OPENS', sector: 'HAWKINS LAB GATE 00.0M' },
@@ -30,6 +31,7 @@ export const ClassifiedHUD: React.FC<ClassifiedHUDProps> = ({
   const [depthMeters, setDepthMeters] = useState('000.0');
   const [audioActive, setAudioActive] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [authOpen, setAuthOpen] = useState(false);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -48,6 +50,15 @@ export const ClassifiedHUD: React.FC<ClassifiedHUDProps> = ({
 
   return (
     <>
+     <AuthWidget
+      open={authOpen}
+      onClose={() => setAuthOpen(false)}
+      onAuthenticated={() => {
+        setAuthOpen(false);
+        setMenuOpen(true);
+      }}
+    />
+
      <header className="fixed top-0 left-0 right-0 z-40 pointer-events-none px-4 sm:px-8 py-3 flex items-center justify-between border-b border-white/10 bg-[#050508]/70 backdrop-blur-md">
   {/* Left: Larger College Logo */}
   <div className="pointer-events-auto flex items-center gap-3 shrink-0">
@@ -91,8 +102,11 @@ export const ClassifiedHUD: React.FC<ClassifiedHUDProps> = ({
     </button>
   </nav>
 
+
+
   {/* Right: Controls + Larger Circular Department Logo */}
   <div className="pointer-events-auto flex items-center gap-2 sm:gap-2.5 shrink-0">
+   
     <button
       onClick={onOpenRulebook}
       className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 border border-white/15 bg-[#12161F]/80 hover:border-[#00F0FF] text-[11px] font-mono tracking-wider text-[#EBE6DC] transition-all"
@@ -100,6 +114,13 @@ export const ClassifiedHUD: React.FC<ClassifiedHUDProps> = ({
       <FileText className="w-3.5 h-3.5 text-[#00F0FF]" />
       <span>DOSSIER_RULES</span>
     </button>
+ <button
+  type="button"
+  className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 border border-white/15 bg-[#12161F]/80 hover:border-[#00F0FF] text-[11px] font-mono tracking-wider text-[#EBE6DC] transition-all"
+  onClick={() => setAuthOpen(true)}
+>
+  LOGIN / REGISTER
+</button>
 
     {/* <button
       onClick={handleAudioToggle}
