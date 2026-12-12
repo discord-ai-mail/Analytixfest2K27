@@ -549,3 +549,43 @@ export const SYMPOSIUM_CONFIG = {
     emailMailtoUri: 'mailto:analytixfest2k2x@gmail.com?subject=General%20Inquiry%20-%20AnalytixFest%202K27',
   },
 };
+
+export function validateEventSelection(
+  selectedEventIds: string[]
+): string | null {
+  if (selectedEventIds.length === 0) {
+    return 'Please select at least one event.';
+  }
+
+  const selectedEvents = SYMPOSIUM_CONFIG.events.filter(event =>
+    selectedEventIds.includes(event.id)
+  );
+
+  if (selectedEvents.length !== selectedEventIds.length) {
+    return 'Invalid event selection.';
+  }
+
+  const flagship = selectedEvents.filter(
+    event => event.id === 'vecnas-paradox'
+  );
+
+  if (flagship.length > 0) {
+    return selectedEvents.length === 1
+      ? null
+      : 'Flagship event must be selected alone.';
+  }
+
+  const technicalCount = selectedEvents.filter(
+    event => event.category === 'TECHNICAL'
+  ).length;
+
+  const nonTechnicalCount = selectedEvents.filter(
+    event => event.category === 'NON-TECHNICAL'
+  ).length;
+
+  if (technicalCount > 1 || nonTechnicalCount > 1) {
+    return 'Select a maximum of one Technical and one Non-Technical event.';
+  }
+
+  return null;
+}

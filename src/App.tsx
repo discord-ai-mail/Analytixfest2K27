@@ -499,7 +499,7 @@ export function App() {
       return;
     }
     if (selectedEvents.length === 0) {
-      setErrorMessage('SELECTION ERROR: Choose one Flagship event, or one Technical and one Non-Technical event.');
+      setErrorMessage('SELECTION ERROR: Please select at least one event.');
       return;
     }
     if (participants.length === 0) {
@@ -510,17 +510,46 @@ export function App() {
     const selectedEventObjects = selectedEvents
       .map(title => SYMPOSIUM_CONFIG.events.find(item => item.title === title))
       .filter((item): item is SymposiumEvent => Boolean(item));
-    const selectedRules = selectedEventObjects.map(item => getEventRule(item.id)).filter((item): item is RegistrationEventRule => Boolean(item));
-    const hasFlagship = selectedRules.some(rule => rule.is_flagship);
-    const validEventCombination = hasFlagship
-      ? selectedRules.length === 1
-      : selectedRules.length === 2 &&
-        selectedRules.filter(rule => rule.category === 'TECHNICAL').length === 1 &&
-        selectedRules.filter(rule => rule.category === 'NON-TECHNICAL').length === 1;
-    if (!validEventCombination) {
-      setErrorMessage('EVENT RULE ERROR: Choose one Flagship event alone, or exactly one Technical and one Non-Technical event.');
-      return;
-    }
+    
+const selectedRules = selectedEventObjects
+  .map(item => getEventRule(item.id))
+  .filter((item): item is RegistrationEventRule => Boolean(item));
+
+const hasFlagship = selectedRules.some(rule => rule.is_flagship);
+
+const technicalCount = selectedRules.filter(
+  rule => !rule.is_flagship && rule.category === 'TECHNICAL'
+).length;
+
+const nonTechnicalCount = selectedRules.filter(
+  rule => !rule.is_flagship && rule.category === 'NON-TECHNICAL'
+).length;
+
+const validEventCombination =
+  // Every selected event must exist in both the frontend catalogue and Supabase.
+  selectedEventObjects.length === selectedEvents.length &&
+  selectedRules.length === selectedEventObjects.length &&
+  (
+    // Flagship must be selected alone.
+    (hasFlagship && selectedRules.length === 1) ||
+
+    // Otherwise, allow one Technical, one Non-Technical, or one of each.
+    (
+      !hasFlagship &&
+      selectedRules.length >= 1 &&
+      selectedRules.length <= 2 &&
+      technicalCount <= 1 &&
+      nonTechnicalCount <= 1 &&
+      technicalCount + nonTechnicalCount === selectedRules.length
+    )
+  );
+
+if (!validEventCombination) {
+  setErrorMessage(
+    'EVENT RULE ERROR: Choose one Flagship event alone, or select one Technical event, one Non-Technical event, or one of each.'
+  );
+  return;
+}
 
     let payloadEvents: Array<{
       event_id: string;
