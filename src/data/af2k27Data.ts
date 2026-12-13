@@ -35,6 +35,7 @@ export interface TimelineCheckpoint {
 export interface FacultyConvener {
   name: string;
   role: string;
+  secondaryRole: string;
   dept: string;
   partyRole: string;
   avatar: string;
@@ -66,23 +67,25 @@ export interface Patron {
 export const SYMPOSIUM_CONFIG = {
   code: 'AF2K27',
   title: 'ANALYTIXFEST 2K27',
-  subtitle: 'NATIONAL LEVEL DATA SCIENCE SYMPOSIUM',
+  subtitle: 'STATE LEVEL INTER-COLLEGIATE SYMPOSIUM',
   tagline: 'WHEN DATA MEETS THE UPSIDE DOWN',
-  heroSubtext:
-    "Welcome to AnalytixFest 2K27 by the PG Department of Data Science, Bishop Heber College. Where data meets Hawkins National Laboratory and the Upside Down.",
-  dates: 'January 2027 ',
+ heroSubtext:
+    `Welcome to AnalytixFest 2K27\nPG Department of Data Science\nBishop Heber College, Tiruchirappalli.\nWhere data meets the Upside Down.`,
+  dates: '19 January 2027 ',
   time: '08:30 AM IST ONWARDS',
   venueName: 'MULTI-PURPOSE AUDITORIUM',
-  collegeName: 'PG DEPARTMENT OF DATA SCIENCE — BISHOP HEBER COLLEGE (AUTONOMOUS)',
-  accreditation: "Nationally Reaccredited with 'A++' Grade by NAAC (CGPA 3.69/4) | UGC College of Excellence | DBT Star College",
-  address: 'Puthur, Tiruchirappalli - 620 017, Tamil Nadu, India',
+  deptName: 'PG DEPARTMENT OF DATA SCIENCE',
+  collegeName: 'BISHOP HEBER COLLEGE (AUTONOMOUS)',
+  accreditation:
+    "Nationally Reaccredited by NAAC at A++ Grade with a CGPA of 3.69 out of 4 | Ranked 46th at National Level by Ministry of Education, Government of India through India Rankings NIRF 2025 | DST-FIST Level A Category 2024",
+  address: 'Puthur, Tiruchirappalli - 620017, Tamil Nadu, India',
   registrationFee: '₹250 per participant (Includes Hawkins Lab ID Pass, Lunch & Refreshments)',
   registrationPortalUrl: '#register-pass',
   manifesto: {
     headline: 'WHERE DATA MEETS THE UPSIDE DOWN.',
     paragraphs: [
       'Welcome to AnalytixFest 2K27, hosted by the PG Department of Data Science at Bishop Heber College (Autonomous), Tiruchirappalli. A dimensional breach has opened between cutting-edge computational intelligence and the mysteries of 1986 Hawkins.',
-      'From algorithmic debugging and SQL mystery forensic queries to prompt engineering, ad-zap pitches, and tactical auctions, this state-level inter-college symposium invites operatives from across the country to decode data, confront anomalies, and escape the Upside Down.'
+      'From algorithmic debugging and data visuals to prompt engineering, ad-zap pitches, and tactical auctions, this state-level inter-college symposium invites operatives from across the country to decode data, confront anomalies, and escape the Upside Down.'
     ],
     stats: [
       { label: 'CLASSIFIED EVENTS', value: '9 EVENTS' },
@@ -90,14 +93,20 @@ export const SYMPOSIUM_CONFIG = {
       { label: 'DIMENSIONAL TRACKS', value: '02 TRACKS' },
     ],
   },
+
   generalGuidelines: [
-    'Registration is open to all UG and PG students from Data Science, Computer Science, IT, AI&DS, Mathematics, and allied disciplines.',
-    'Participants must bring their college ID card and Bonafide/Permission letter from their Head of Department or Principal.',
-    'Formal dress code is mandatory for all participants during the symposium. No casual attire will be permitted.',
-    'Lunch, Refreshments will be provided for all registered participants.',
-    'Certificates of Appreciation and Winner / Runner-Up Shields will be awarded to top performers.',
-    'Certificates of Participation will be awarded to all eligible non-winning participants.',
-    'Decisions of the jury panel and symposium committee shall remain final and unquestionable.'
+    'Contingent Limit: A maximum of 26 participants per department is permitted from each participating college.',
+     'Registration Process: Both solo and team registrations are accepted (subject to individual event team size limits).', 
+     'On-spot registration opens at 8:30 AM and closes strictly at 9:15 AM at the Multipurpose Auditorium.',
+     'Event Participation Limit: A participant may take part in a maximum of two events in total: one Technical event and one NonTechnical event.', 
+     'Exclusivity Rule: Participants registering for Vecnas Paradox (Buildathon – Flagship Event) or Arcade Draft (IPL Auction) are strictly not permitted to participate in any other event.',
+     ' Mandatory Verification Documents: All participants must carry a valid College ID Card along with a Bonafide Certificate (mandatory).',
+     ' Online-registered participants must additionally produce their Hawkins ID Pass as proof of registration receipt.',
+     ' Dress Code: Boys: Formal attire must be strictly maintained. Girls: Chudithar or Top with Shawl must be worn.',
+     ' Event-Specific Exception: Participants of Surfer Boy Pitch (Adzap) and Hellfire Boardroom (Corporate Walk) may dress according to their respective event criteria.',
+     'Hospitality: Refreshments and lunch will be provided to all registered participants.',
+     ' Campus Discipline & Access: Only registered participants and accompanying faculty members from the respective colleges will be entertained inside the event premises. Outsiders or unauthorized visitors are strictly prohibited to prevent unnecessary commotion.',
+     ' Finality: Any form of malpractice, violation of rules, or campus indiscipline will result in immediate disqualification. The decision of the judges and event heads shall be final and binding'
   ],
   tracks: [
     {
@@ -106,7 +115,7 @@ export const SYMPOSIUM_CONFIG = {
       name: 'TECHNICAL & PREDICTIVE ANALYTICS',
       artifact: 'CRT TERMINAL',
       description:
-        'Buildathon , Bug extermination, SQL forensic investigations, prompt-driven UI design, and academic research defense.',
+        'Buildathon , Bug extermination,  forensic investigations, prompt-driven UI design, and academic research defense.',
     },
     {
       id: 'track-02',
@@ -120,24 +129,23 @@ export const SYMPOSIUM_CONFIG = {
   events: [
     {
       id: 'vecnas-paradox',
-      caseCode: 'FLAGSHIP',
+      caseCode: 'BUILDATHON',
       title: "VECNA'S PARADOX",
-      codename: 'Data Science buildathon',
-      category: 'TECHNICAL',
+      codename: 'Innovative & Implement',
+      category: 'FLAGSHIP',
       artifactType: 'CLOCK',
-      timing: '10:30 AM – 04:30 PM',
+      timing: '10:30 AM – 3:45 PM',
       venue: 'Old Auditorium Lab',
       teamSize: '3 – 4 Operatives',
       prizePool: 'Winner & Runner-Up Shields + Certificates of Appreciation',
       shortDesc:
-        '4-hour non-stop data science ideathon with real-world datasets, predictive modeling, and machine learning challenges.',
+        '4-hour non-stop data buildathon with real-world problems, AI challenges.',
       fullDescription:
-        'Tackle complex dimensional datasets under strict time constraints. Teams formulate hypothesis-driven machine learning architectures, develop predictive models, and pitch data-driven solutions before the Hawkins research panel. Winners and Runners-Up earn prestigious department shields and Certificates of Appreciation; all other participants receive Certificates of Participation.',
+        ' A cross-domain open-source repository Buildathon where teams select a publicly accessible open-source repository, identify a specific limitation or extension opportunity, and build a working buildathon within a timed sprint.',
       rules: [
-        'Open to UG & PG students of Data Science, CS, IT, AI&DS, and allied streams.',
-        'Teams must bring their own laptops with standard ML libraries and Python/R environments pre-configured.',
-        'Standardized datasets will be unsealed at 10:45 AM sharp.',
-        'Plagiarism or copying pre-trained external proprietary models will cause immediate disqualification.'
+        'Teams must bring their own laptops with environments pre-configured and use repositories with a valid open-source licence, avoid reliance on paid APIs or unavailable hardware, and be able to explain and defend all submitted work. Detailed submission templates and instructions will be provided by the event heads on the spot.',
+        'Round 1 – Research Exploration & Engineering Sprint: Teams explore and declare their chosen open-source repository, target component, and proposed adaptation before executing a 100-minute engineering sprint to build and validate their modified prototype or component.',
+        'Round 2 – Artefact Submission & Technical Pitch: Shortlisted/participating teams submit their adapted project folder along with a completion report (disclosing any AI tools or external resources used) and deliver a live demonstration and technical defence before the panel.'
       ],
       coordinators: [
         { name: 'Arumugaperumal', phone: '+917010754100', telUri: 'tel:+917010754100' },
@@ -161,9 +169,9 @@ export const SYMPOSIUM_CONFIG = {
       fullDescription:
         'Present novel methodologies and experimental findings in Machine Learning, Deep Learning, Big Data Analytics, Edge AI, NLP, and Computer Vision before an expert academic jury.',
       rules: [
-        'Submit research abstract/paper in standard IEEE format prior to defense.',
-        'Teams are allotted 8 minutes for presentation and 2 minutes for panel Q&A.',
-        'Bring presentations on a USB drive as well as cloud backup.',
+        'Round 1 – Abstract Screening: Teams must submit a concise abstract (250–300 words in PDF format) outlining their original research, applied project, or structured technical review for initial shortlisting',
+        'Round 2 – Final Presentation & Q&A: Shortlisted teams present their work via a slide deck (.pptx, 10–12 slides recommended) within a strict time limit of 10 minutes, followed by a 3-minute Q&A session.',
+        'Teams must email their final slides in advance (TeamName_Topic.pptx), carry a physical USB backup, report 30 minutes prior to the session, and avoid reading verbatim from notes or slides. Live internet access should not be relied upon during the presentation.',
         'Strict formal dress code is mandatory.'
       ],
       coordinators: [
@@ -185,14 +193,14 @@ export const SYMPOSIUM_CONFIG = {
       teamSize: '1 – 2 Operatives',
       prizePool: 'Winner & Runner-Up Shields + Certificates of Appreciation',
       shortDesc:
-        'Round 1 & 2 debugging, syntax extermination, and algorithmic code correction under pressure.',
+  'Spot syntax, logic, and runtime bugs across DSA, Java, and Python to rescue Hawkins Lab scripts.',
       fullDescription:
         'Locate critical syntax bugs, logic errors, and memory leaks planted inside Hawkins Lab communication scripts before the signal collapses into the Upside Down. Winners and Runners-Up receive shields and Certificates of Appreciation.',
       rules: [
-        'Round 1 covers rapid syntax debugging and output prediction across Java, and Python.',
-        'Round 2 advances qualifying teams to live algorithmic bug repair and optimization.',
-        'No external internet access, generative AI assistants, or personal flash drives permitted.',
-        'Ties resolved by total time taken and test case execution coverage.'
+        'Data Structures & Algorithms (DSA), Java, and Python.',
+        'Round 1 – Technical MCQ Prelims: A 20-minute screening test consisting of 30 multiple-choice questions covering DSA, Java, and Python (1 mark each, no negative marking). Top-performing teams qualify for Round 2.',
+        'Round 2 – Practical Debugging Challenge: Qualified teams will be given 7 programming problems containing intentional syntax, logical, runtime, or output errors to identify, fix, and execute within 40 minutes.',
+        'Mobile phones, internet access, AI tools, and external assistance are strictly prohibited throughout both rounds. In case of a tie, the team submitting in the shortest time will be ranked higher'
       ],
       coordinators: [
         { name: 'Aravinthan G', phone: '+918344476965', telUri: 'tel:+918344476965' },
@@ -204,7 +212,7 @@ export const SYMPOSIUM_CONFIG = {
       id: 'the-hellfire-query',
       caseCode: 'DATA INVESTIGATION',
       title: 'HELLFIRE QUERY',
-      codename: 'SQL Murder Mystery',
+      codename: 'DATA VISUALIZATION',
       category: 'TECHNICAL',
       artifactType: 'COMPASS',
       timing: '10:30 AM – 01:00 PM',
@@ -212,153 +220,145 @@ export const SYMPOSIUM_CONFIG = {
       teamSize: '1 – 2 Operatives',
       prizePool: 'Winner & Runner-Up Shields + Certificates of Appreciation',
       shortDesc:
-        'Solve the Hawkins police murder mystery using advanced SQL queries.',
+        'Solve the Hawkins police murder mystery using data visuals.',
       fullDescription:
-        'A classified crime scene database has been unsealed. Write nested queries, joins, window functions, and aggregations to connect clues, eliminate suspects, and reconstruct the sequence of events.',
+  'Step into the Hawkins Police investigation and crack a murder mystery through data intelligence. After proving your fundamentals in Python, data preprocessing, and visual interpretation in Round 1, you will tackle a messy, unsealed crime scene dataset in Round 2. Clean the raw data, uncover hidden clues, and build an interactive Power BI or Excel dashboard to eliminate suspects and present your final verdict.',
       rules: [
-        'Schema documentation and relational tables provided at the start of the round.',
-        'Operatives must write valid SQL queries to extract the required forensic evidence.',
-        'Shortest query execution and accuracy in cracking suspect identities decide ranking.'
-      ],
+        'Participants must bring their own laptops (mandatory). Only Power BI and Microsoft Excel are permitted for dashboard creation.',
+        'Round 1 – Knowledge Assessment (Quiz): A 20-minute screening quiz covering Python basics, data cleaning, preprocessing, data visualisation, and data interpretation. Top-scoring teams advance to Round 2.',
+        'Round 2 – Data Intelligence Challenge: Qualified teams will receive a raw dataset containing missing values and errors. Teams have 1 hour to clean, preprocess, and build an interactive dashboard, followed by a 3-minute presentation and Q&A.',
+        'All dashboards must reflect original work; plagiarism or copying from online sources or other teams will result in immediate disqualification.'
+         ],
       coordinators: [
         { name: 'Thirupugazh', phone: '+918870664958', telUri: 'tel:+918870664958' },
         { name: 'Yogalakshmi', phone: '+916374873809', telUri: 'tel:+916374873809' }
       ],
       registrationUrl: '#register-pass',
     },
-   
-    {
-      id: 'web-of-vecna',
-      caseCode: 'AI Image',
-      title: 'Promptecna',
-      codename: 'AI Visual Prompting',
-      category: 'TECHNICAL',
-      artifactType: 'WALKIE',
-      timing: '10:30 AM – 01:00 PM',
-      venue: 'CS Lab 3, PG Block',
-      teamSize: '1 – 2 Operatives',
-      prizePool: 'Winner & Runner-Up Shields + Certificates of Appreciation',
-      shortDesc:
-        'Designing high-impact AI visual prompts.',
-      fullDescription:
-        'Craft sophisticated prompts for images and visuals',
-      rules: [
-        'Prompts, visual output must strictly correspond to the prompt theme announced on the spot.',
-        'Submissions evaluated on visual aesthetic, responsiveness, prompt ingenuity, and usability.',
-        'Pre-made templates from commercial site builders are strictly barred.'
-      ],
-      coordinators: [
-        { name: 'Dharani', phone: '+919361782421', telUri: 'tel:+919361782421' },
-        { name: 'Pricilla', phone: '+919361614050', telUri: 'tel:+919361614050' }
-      ],
-      registrationUrl: '#register-pass',
-    },
-     {
-      id: 'palace-arcade-draft',
-      caseCode: 'FRANCHISE AUCTION',
-      title: 'ARCADE DRAFT',
-      codename: 'Tactical Draft Auction',
-      category: 'NON-TECHNICAL',
-      artifactType: 'D20',
-      timing: '01:45 PM – 03:45 PM',
-      venue: 'Multipurpose Auditorium',
-      teamSize: '2 Operatives',
-      prizePool: 'Winner & Runner-Up Shields + Certificates of Appreciation',
-      shortDesc:
-        'Manage a fixed virtual purse to bid on elite coder assets, machine learning specialists, and data analysts to assemble the ultimate Hawkins championship squad.',
-      fullDescription:
-        'An intense tactical auction round where teams manage virtual currency budgets, deploy bidding strategies, and optimize squad composition across specialized skill domains.',
-      rules: [
-        'Fixed starting purse provided to all registered bidding consortiums.',
-        'Bidding beyond available credits or violating draft rules incurs immediate penalty points.',
-        'Highest composite team performance score determines the auction champions.'
-      ],
-      coordinators: [
-        { name: 'Bhuvaneshwaran', phone: '+916374239010', telUri: 'tel:+916374239010' },
-        { name: 'Vijay', phone: '+91 6382243451', telUri: 'tel:+916382243451' }
-      ],
-      registrationUrl: '#register-pass',
-    },
-     {
-      id: 'hellfire-boardroom',
-      caseCode: 'CORPORATE WALK',
-      title: 'HELLFIRE BOARDROOM',
-      codename: 'Corporate Poise & Executive Walk',
-      category: 'NON-TECHNICAL',
-      artifactType: 'CLOCK',
-      timing: '01:45 PM – 03:45 PM',
-      venue: 'Classroom 304, 3rd Floor, Admin Block',
-      teamSize: '1 – 2 Operatives',
-      prizePool: 'Winner & Runner-Up Shields + Certificates of Appreciation',
-      shortDesc:
-        'Suit up in formal 80s corporate attire and showcase boardroom negotiation and professional poise before the Hawkins executive panel.',
-      fullDescription:
-        'Step onto the corporate stage wearing formal attire to navigate sudden boardroom crises, defend leadership decisions, and display executive confidence.',
-      rules: [
-        'Mandatory formal dress code; 80s corporate elegance encouraged.',
-        'Judged on corporate demeanor, walk, impromptu verbal rebuttal, and stage poise.',
-        'Jury panel questions are authoritative and final.'
-      ],
-      coordinators: [
-        { name: 'Afreen', phone: '+918220377660', telUri: 'tel:+918220377660' },
-        { name: 'Thanusiya', phone: '+918667319551', telUri: 'tel:+918667319551' }
-      ],
-      registrationUrl: '#register-pass',
-    },
-   
-    {
-      id: 'surfer-boy-pitch',
-      caseCode: 'AD-ZAP',
-      title: 'SURFER BOY PITCH',
-      codename: 'Dutchie 80s Commercial Ad-Zap',
-      category: 'NON-TECHNICAL',
-      artifactType: 'CASSETTE',
-      timing: '01:45 PM – 03:45 PM',
-      venue: 'Multipurpose Auditorium',
-      teamSize: '5-6 Operatives',
-      prizePool: 'Winner & Runner-Up Shields + Certificates of Appreciation',
-      shortDesc:
-        'Pass the Dutchie vibe 80s commercial pitching competition.',
-      fullDescription:
-        'Channel retro television energy, vibrant 80s branding, and impromptu wit to pitch offbeat products, Hawkins lab technology, or bizarre inventions.',
-      rules: [
-        'Product/scenario assigned on the spot with preparation time.',
-        'Performances must remain strictly within ethical and professional standards.',
-        'Judged on spontaneity, humor, stage presence, marketing flair, and 80s retro theme fidelity.'
-      ],
-      coordinators: [
-        { name: 'Divya', phone: '+918220136332', telUri: 'tel:+918220136332' },
-        { name: 'Emema', phone: '+918870540464', telUri: 'tel:+918870540464' }
-      ],
-      registrationUrl: '#register-pass',
-    },
-    {
-      id: 'dungeons-and-data',
-      caseCode: 'TREASURE HUNT',
-      title: 'DUNGEONS & DATA',
-      codename: 'Campus Mystery Hunt',
-      category: 'NON-TECHNICAL',
-      artifactType: 'D20',
-      timing: '01:45 PM – 03:45 PM',
-      venue: 'Campus Open Playfield',
-      teamSize: '3 – 4 Operatives',
-      prizePool: 'Winner & Runner-Up Shields + Certificates of Appreciation',
-      shortDesc:
-        'Scoops Troop Russian codehunt and physical clues across Bishop Heber campus.',
-      fullDescription:
-        'Decode cryptic ciphers, intercept hidden walkie-talkie transmissions, and solve data puzzles planted across Bishop Heber College before the gateway closes.',
-      rules: [
-        'Team members must move together as an investigative unit at all checkpoints.',
-        'Interfering with markers or sabotaging other teams results in immediate disqualification.',
-        'First team to assemble the complete puzzle key and reach the final station wins.'
-      ],
-      coordinators: [
-        { name: 'Jerlin', phone: '+918637691324', telUri: 'tel:+918637691324' },
-        { name: 'TBD Coordinator', phone: '+910000000000', telUri: 'tel:+910000000000' }
-      ],
-      registrationUrl: '#register-pass',
-    },
-   
+  {
+    "id": "web-of-vecna",
+    "caseCode": "PROMPT ENGINEERING",
+    "title": "Promptecna",
+    "codename": "AI Visual Prompting",
+    "category": "TECHNICAL",
+    "artifactType": "WALKIE",
+    "timing": "10:30 AM – 01:00 PM",
+    "venue": "CS Lab 3, PG Block",
+    "teamSize": "1 – 2 Operatives",
+    "prizePool": "Winner & Runner-Up Shields + Certificates of Appreciation",
+    "shortDesc": "Craft sharp, effective AI prompts and visual concepts for on-spot symposium challenges.",
+    "fullDescription": "Put your AI prompt engineering skills to the test in Promptecna. Teams of 1–2 members will respond to a prompt theme announced on the spot, following the detailed round structure and event-specific guidelines briefed by the event heads.",
+    "rules": [
+      "Detailed round structure and event-specific rules will be updated shortly and briefed by the event heads.",
+      "Prompts and visual outputs must strictly correspond to the theme announced on the spot.",
+      "Submissions are evaluated on visual aesthetic, responsiveness, prompt ingenuity, and usability.",
+      "Pre-made templates from commercial site builders are strictly barred, and general symposium conduct and dress code rules apply."
+    ],
+    "coordinators": [
+      { "name": "Dharani", "phone": "+919361782421", "telUri": "tel:+919361782421" },
+      { "name": "Pricilla", "phone": "+919361614050", "telUri": "tel:+919361614050" }
+    ],
+    "registrationUrl": "#register-pass"
+  },
+  {
+    "id": "palace-arcade-draft",
+    "caseCode": "FRANCHISE AUCTION",
+    "title": "ARCADE DRAFT",
+    "codename": "Tactical Draft Auction",
+    "category": "NON-TECHNICAL",
+    "artifactType": "D20",
+    "timing": "10:30 AM – 03:45 PM",
+    "venue": "Multipurpose Auditorium",
+    "teamSize": "2 Operatives",
+    "prizePool": "Winner & Runner-Up Shields + Certificates of Appreciation",
+    "shortDesc": "Ace the IPL trivia prelims and manage a ₹100 Crore virtual purse to build a 12-player squad.",
+    "fullDescription": "Compete in a two-round IPL auction challenge starting with a 25-minute IPL history and statistics quiz (2008–2026). The top 8 teams advance to a live auction with a hidden IPL franchise identity and a ₹100 Crore virtual purse to assemble a mandatory 12-player squad under strict role and overseas limits.",
+    "rules": [
+      "Exclusivity Rule: Participants registered for Arcade Draft are strictly not permitted to participate in any other event.",
+      "Round 1 (Prelims): 25-minute quiz with 20 MCQs on IPL history and statistics (2008–2026); +1 mark for correct answers, -1 for wrong or unattempted. Top 8 teams qualify (ties broken by shortest submission time).",
+      "Round 2 (Finals): Qualified teams draw a hidden IPL franchise and get a ₹100 Crore virtual purse to build a mandatory 12-player squad (4 Batsmen, 4 Bowlers, 2 All-rounders, 1 Wicketkeeper, and 1 Impact Player, including exactly 4 overseas players).",
+      "Mobile phones and external help are prohibited; once 'SOLD' is announced, bids cannot be withdrawn. Exceeding ₹100 Crore or failing squad composition rules leads to disqualification."
+    ],
+    "coordinators": [
+      { "name": "Bhuvaneshwaran", "phone": "+916374239010", "telUri": "tel:+916374239010" },
+      { "name": "Vijay", "phone": "+91 6382243451", "telUri": "tel:+916382243451" }
+    ],
+    "registrationUrl": "#register-pass"
+  },
+  {
+    "id": "hellfire-boardroom",
+    "caseCode": "CORPORATE WALK",
+    "title": "HELLFIRE BOARDROOM",
+    "codename": "Corporate Poise & Executive Walk",
+    "category": "NON-TECHNICAL",
+    "artifactType": "CLOCK",
+    "timing": "01:45 PM – 04:00 PM",
+    "venue": "Classroom 304, 3rd Floor, Admin Block",
+    "teamSize": "1 – 4 Operatives",
+    "prizePool": "Winner & Runner-Up Shields + Certificates of Appreciation",
+    "shortDesc": "Command the stage in a corporate style walk and freeze-frame scenario challenge.",
+    "fullDescription": "Showcase executive presence across two rounds: a corporate style walk focused on poise, confidence, and group synchronization, followed by Walk, Freeze & Perform, where participants act out a spontaneous corporate scenario through gestures and expressions and freeze when the music stops.",
+    "rules": [
+      "Open to individuals or groups up to 4 members; mixed-gender teams are not allowed.",
+      "Participants may wear formal or business-casual corporate attire suited to the event criteria.",
+      "Round 1 features a corporate style walk testing poise, confidence, and team synchronization; Round 2 features Walk, Freeze & Perform based on an on-the-spot corporate scenario.",
+      "Stage decorum and professionalism must be maintained at all times, following cues briefed by the event heads."
+    ],
+    "coordinators": [
+      { "name": "Afreen", "phone": "+918220377660", "telUri": "tel:+918220377660" },
+      { "name": "Thanusiya", "phone": "+918667319551", "telUri": "tel:+918667319551" }
+    ],
+    "registrationUrl": "#register-pass"
+  },
+  {
+    "id": "surfer-boy-pitch",
+    "caseCode": "AD-ZAP",
+    "title": "SURFER BOY PITCH",
+    "codename": "Dutchie 80s Commercial Ad-Zap",
+    "category": "NON-TECHNICAL",
+    "artifactType": "CASSETTE",
+    "timing": "01:45 PM – 04:00 PM",
+    "venue": "Multipurpose Auditorium",
+    "teamSize": "5-6 Operatives",
+    "prizePool": "Winner & Runner-Up Shields + Certificates of Appreciation",
+    "shortDesc": "Bring high-energy 80s ad-zap creativity and stage flair in teams of 5–6.",
+    "fullDescription": "Step up in teams of 5–6 for a lively 80s-inspired Ad-Zap challenge. Detailed round structure, preparation time, and performance guidelines will be updated shortly and announced by the event heads.",
+    "rules": [
+      "Detailed round structure, preparation time, and performance guidelines will be updated shortly and announced by the event heads.",
+      "Participants may dress according to their event concept and performance criteria.",
+      "Performances must stay within ethical, professional, and symposium decorum standards."
+    ],
+    "coordinators": [
+      { "name": "Divya", "phone": "+918220136332", "telUri": "tel:+918220136332" },
+      { "name": "Emema", "phone": "+918870540464", "telUri": "tel:+918870540464" }
+    ],
+    "registrationUrl": "#register-pass"
+  },
+  {
+    "id": "dungeons-and-data",
+    "caseCode": "TREASURE HUNT",
+    "title": "DUNGEONS & DATA",
+    "codename": "Campus Mystery Hunt",
+    "category": "NON-TECHNICAL",
+    "artifactType": "D20",
+    "timing": "01:45 PM – 04:00 PM",
+    "venue": "Campus Open Playfield",
+    "teamSize": "3 – 4 Operatives",
+    "prizePool": "Winner & Runner-Up Shields + Certificates of Appreciation",
+    "shortDesc": "Clear the GK and aptitude prelims, then race through sequential campus clues to find the final treasure.",
+    "fullDescription": "Teams of 3–4 first take an Aptitude & GK preliminary screening round. Top-scoring teams advance to the Campus Clue Hunt, decoding clues in strict sequential order and completing checkpoint tasks within the time limit to reach the final treasure.",
+    "rules": [
+      "Round 1 tests General Knowledge and General Aptitude; top-scoring teams qualify for Round 2.",
+      "Round 2 requires teams to decode clues in strict sequential order and complete checkpoint tasks within the stipulated time limit.",
+      "Mobile phones and electronic gadgets are strictly prohibited unless explicitly permitted by coordinators for a specific clue.",
+      "Taking help from outsiders, tampering with clues, or violating campus safety rules results in immediate disqualification."
+    ],
+    "coordinators": [
+      { "name": "Jerlin", "phone": "+918637691324", "telUri": "tel:+918637691324" },
+      { "name": "TBD Coordinator", "phone": "+910000000000", "telUri": "tel:+910000000000" }
+    ],
+    "registrationUrl": "#register-pass"
+  }, 
   ] as SymposiumEvent[],
 
   timeline: [
@@ -369,7 +369,7 @@ export const SYMPOSIUM_CONFIG = {
       title: 'HAWKINS SECURITY CLEARANCE & REGISTRATION VERIFICATION',
       location: 'Multipurpose Auditorium Foyer',
       description:
-        'Issuance of official Hawkins Lab Badges, survival kit, and welcome coffee.',
+        'Issuance of official Hawkins Lab Badges, survival kit',
       progressMarker: 0.1,
     },
     {
@@ -389,17 +389,17 @@ export const SYMPOSIUM_CONFIG = {
       title: 'TECHNICAL ARENAS & INVESTIGATIONS GO LIVE',
       location: 'PG Block Labs,Admin Block,CS Block,OA Lab',
       description:
-        'Parallel kickoff of The Cerebro Code, Hawkins Lab Dossier, Promptecna, and The Hellfire Query.',
+        'Parallel kickoff of The Arcade Draft, Cerebro Code, Hawkins Lab Dossier, Promptecna, and The Hellfire Query.',
       progressMarker: 0.45,
     },
     {
       id: 'mile-04',
-      time: '10:45 AM - 04:30 PM',
+      time: '10:45 AM - 04:00 PM',
       code: 'FLAGSHIP GAUNTLET',
       title: "VECNA'S PARADOX (THE GRAND BUILDATHON)",
       location: 'Old Auditorium Lab',
       description:
-        '4-hour non-stop data science ideathon with real-world datasets, predictive modeling, and machine learning challenges.',
+        '4-hour non-stop data science Buildathon with real-world problems and AI challenges.',
       progressMarker: 0.6,
     },
     {
@@ -416,10 +416,10 @@ export const SYMPOSIUM_CONFIG = {
       id: 'mile-06',
       time: '01:45 PM - 04:00 PM',
       code: 'AFTERNOON CONVERGENCE',
-      title: 'TACTICAL, AUCTION & CREATIVE ARENAS',
+      title: 'Mystery Hunt, Corporate Walk & Adzap',
       location: 'Auditorium, Playfield & PG Block',
       description:
-        'Simultaneous kickoff of Surfer Boy Pitch, Dungeons & Data Hunt, The Hellfire Boardroom, and The Palace Arcade Draft.',
+        'Simultaneous kickoff of Surfer Boy Pitch, Dungeons & Data Hunt, The Hellfire Boardroom',
       progressMarker: 0.88,
     },
     {
@@ -438,7 +438,8 @@ export const SYMPOSIUM_CONFIG = {
     facultyConveners: [
       {
         name: 'Dr. R. Jemima Priyadarsini',
-        role: 'Head & Associate Professor',
+        role: 'Head',
+        secondaryRole: 'Associate Professor',
         dept: 'PG Department of Data Science',
         partyRole: 'Chief Director, Hawkins Division',
         avatar: 'Hopper',
@@ -447,7 +448,8 @@ export const SYMPOSIUM_CONFIG = {
       },
       {
         name: 'Dr. A. Selin Vironicka',
-        role: 'Association Incharge & Assistant Professor',
+        role: 'Association Incharge',
+        secondaryRole: 'Assistant Professor',
         dept: 'PG Department of Data Science',
         partyRole: 'Dr. Owens / Science Directorate',
         avatar: 'Brenner',
@@ -456,7 +458,8 @@ export const SYMPOSIUM_CONFIG = {
       },
       {
         name: 'Dr. C. Linda Hepsibha',
-        role: 'Organizing Secretary',
+        role: 'Staff Coordinator',
+        secondaryRole: 'Assistant Professor',
         dept: 'PG Department of Data Science',
         partyRole: 'Murray Bauman / Signal Ops',
         avatar: 'Murray',
@@ -488,7 +491,7 @@ export const SYMPOSIUM_CONFIG = {
       },
    {
     name: 'Rithika M',
-    role: 'EC',
+    role: 'Event Coordinator',
     partyRole: 'Nancy',
     phone: '+919345541536',
     telUri: 'tel:+919345541536',
@@ -498,7 +501,7 @@ export const SYMPOSIUM_CONFIG = {
   },
   {
     name: 'Rajavignesh P',
-    role: 'EC',
+    role: 'Event Coordinator',
     partyRole: 'Jonathan',
     phone: '+919092703577',
     telUri: 'tel:+919092703577',
@@ -529,10 +532,10 @@ export const SYMPOSIUM_CONFIG = {
     ] as StudentSecretary[],
 
     socials: [
-      { label: 'INSTAGRAM: @heber_datascience', href: 'https://instagram.com/heber_datascience' },
-      { label: 'EMAIL: ANALYTIXFEST2K@GMAIL.COM', href: 'mailto:analytixfest2k@gmail.com?subject=Inquiry%20regarding%20AnalytixFest%202K27' },
-      { label: 'QUERY C1: +919043558840', href: 'tel:+919043558840' },
-      { label: 'QUERY C2: +917010754100', href: 'tel:+917010754100' },
+      { label: '@heber_datascience', href: 'https://instagram.com/heber_datascience' },
+      { label: 'analytixfest2k@gmail.com', href: 'mailto:analytixfest2k@gmail.com?subject=Inquiry%20regarding%20AnalytixFest%202K27' },
+      { label: '+919043558840', href: 'tel:+919043558840' },
+      { label: '+917010754100', href: 'tel:+917010754100' },
       { label: 'BISHOP HEBER COLLEGE', href: 'https://bhc.edu.in' },
     ] as SocialLink[],
 

@@ -343,7 +343,7 @@ export const soundEngine = new SoundEngine();
   caseCode: string;
   title: string;
   codename: string;
-  category: 'TECHNICAL' | 'NON-TECHNICAL';
+  category: 'FLAGSHIP' | TECHNICAL' | 'NON-TECHNICAL' ;
   artifactType: 'CRT' | 'D20' | 'WALKIE' | 'CLOCK' | 'CASSETTE' | 'COMPASS';
   timing: string;
   venue: string;

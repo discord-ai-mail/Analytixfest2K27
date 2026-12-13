@@ -22,6 +22,24 @@ import { EventCaseFileModal, RulebookModal } from './components/ui/DossierModals
 import { SYMPOSIUM_CONFIG, SymposiumEvent } from './data/af2k27Data';
 import { scrollState } from './store/scrollStore';
 import { soundEngine } from './utils/soundEngine';
+import {Globe, Instagram, Mail, Phone } from 'lucide-react';
+import { AdminLogsModal } from './components/ui/AdminLogsModal';
+import { QRCodeSVG } from 'qrcode.react';
+
+
+
+function getSocialIcon(href: string) {
+  if (href.includes('instagram.com')) {
+    return <Instagram className="w-3.5 h-3.5 text-[#E71D36] shrink-0" />;
+  }
+  if (href.startsWith('mailto:')) {
+    return <Mail className="w-3.5 h-3.5 text-[#00F0FF] shrink-0" />;
+  }
+  if (href.startsWith('tel:')) {
+    return <Phone className="w-3.5 h-3.5 text-[#00F0FF] shrink-0" />;
+  }
+  return <Globe className="w-3.5 h-3.5 text-[#8A8D93] shrink-0" />;
+}
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -132,7 +150,7 @@ interface ParticipantDraft {
 interface RegistrationEventRule {
   id: string;
   title: string;
-  category: 'TECHNICAL' | 'NON-TECHNICAL';
+  category: 'FLAGSHIP' | 'TECHNICAL' | 'NON-TECHNICAL';
   is_flagship: boolean;
   min_team_size: number;
   max_team_size: number;
@@ -141,7 +159,7 @@ interface RegistrationEventRule {
 export function App() {
   const [selectedEvent, setSelectedEvent] = useState<SymposiumEvent | null>(null);
   const [rulebookOpen, setRulebookOpen] = useState(false);
-  const [filterCategory, setFilterCategory] = useState<'ALL' | 'TECHNICAL' | 'NON-TECHNICAL'>('ALL');
+  const [filterCategory, setFilterCategory] = useState<'ALL' | 'FLAGSHIP' | 'TECHNICAL' | 'NON-TECHNICAL'>('ALL');
 
   const { user, role, loading: authLoading, roleLoading } = useAuth();
   const [operativeCollege, setOperativeCollege] = useState('');
@@ -165,6 +183,109 @@ export function App() {
   const [paperTorn, setPaperTorn] = useState(false);
   const [currentPass, setCurrentPass] = useState<RegistrationRecord | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [adminLogsOpen, setAdminLogsOpen] = useState(false);
+  const [upiRefId, setUpiRefId] = useState('');
+const [pendingRegistrationId, setPendingRegistrationId] = useState<string | null>(null);
+const [isVerifyingPayment, setIsVerifyingPayment] = useState(false);
+const draftTxnRefRef = useRef(`HK-27-${Math.floor(1000 + Math.random() * 9000)}`);
+
+
+const [notification, setNotification] = useState<{
+  message: string;
+  type: 'error' | 'warning' | 'success';
+} | null>(null);
+
+
+const handleAuthSuccess = (action: 'signin' | 'signup', userEmail: string) => {
+    if (action === 'signup') {
+      showNotification(
+        `PARTICIPANT ACCOUNT CREATED SUCCESSFULLY (${userEmail}).`,
+        'success'
+      );
+    } else {
+      showNotification(
+        `LOGIN SUCCESS: Welcome back, ${userEmail}.`,
+        'success'
+      );
+    }
+  };
+
+
+const SBI_UPI_ID = 'kevinlazarus03@oksbi'; 
+const PAYEE_NAME = 'ANALYTIXFEST 2K27';
+
+const estimatedParticipants = new Set(
+  selectedEvents.flatMap((title) => {
+    const event = SYMPOSIUM_CONFIG.events.find((item) => item.title === title);
+    return eventRosterIds[event?.id ?? ''] ?? [];
+  })
+).size;
+
+const estimatedAmount = estimatedParticipants * 250;
+const txnRef = currentPass?.passCode || draftTxnRefRef.current;
+
+const upiPaymentUri = `upi://pay?pa=${encodeURIComponent(SBI_UPI_ID)}&pn=${encodeURIComponent(
+  PAYEE_NAME
+)}&am=${estimatedAmount}&cu=INR&tr=${encodeURIComponent(txnRef)}&tn=${encodeURIComponent(
+  `ANALYTIXFEST 2K27 ${txnRef}`
+)}`;
+
+useEffect(() => {
+  if (!pendingRegistrationId) return;
+
+  const channel = supabase
+    .channel(`payment-live-${pendingRegistrationId}`)
+    .on(
+      'postgres_changes',
+      {
+        event: 'UPDATE',
+        schema: 'public',
+        table: 'payments',
+        filter: `registration_id=eq.${pendingRegistrationId}`,
+      },
+      (payload) => {
+        const updated = payload.new as {
+          status?: RegistrationRecord['paymentStatus'];
+          provider_payment_id?: string | null;
+        };
+
+        // Paste / replace here:
+        if (updated.status === 'PAID') {
+          setCurrentPass((prev) => {
+            if (!prev) return prev;
+            const paidRecord: RegistrationRecord = { ...prev, paymentStatus: 'PAID' };
+            triggerPrinterMechanism(paidRecord);
+            return paidRecord;
+          });
+          showNotification(
+            `PAYMENT SUCCESS: Verified via UPI (REF: ${updated.provider_payment_id || upiRefId}). Printing pass...`,
+            'success'
+          );
+        }
+      }
+    )
+    .subscribe();
+
+  return () => {
+    void supabase.removeChannel(channel);
+  };
+}, [pendingRegistrationId, upiRefId]);
+const showNotification = (
+  message: string,
+  type: 'error' | 'warning' | 'success' = 'error'
+) => {
+  setNotification({ message, type });
+};
+
+useEffect(() => {
+  if (!notification) return;
+
+  const timer = window.setTimeout(() => {
+    setNotification(null);
+  }, 5000);
+
+  return () => window.clearTimeout(timer);
+}, [notification]);
   const [backgroundMusicOn, setBackgroundMusicOn] = useState(false);
   const [backgroundMuted, setBackgroundMuted] = useState(false);
 
@@ -240,7 +361,7 @@ export function App() {
       if (!active) return;
       if (error) {
         console.error('[AF2K27] Could not load event registration rules:', error);
-        setErrorMessage('EVENT CATALOGUE ERROR: Could not load event rules from Supabase. Please refresh and try again.');
+        showNotification('EVENT CATALOGUE ERROR: Could not load event rules from Supabase. Please refresh and try again.');
         return;
       }
       setEventRules((data ?? []) as RegistrationEventRule[]);
@@ -289,7 +410,7 @@ export function App() {
     setErrorMessage(null);
     const rule = getEventRule(eventId);
     if (!rule) {
-      setErrorMessage('EVENT RULES ARE STILL LOADING. Please wait a moment and try again.');
+      showNotification('EVENT RULES ARE STILL LOADING. Please wait a moment and try again.');
       return;
     }
     if (selectedEvents.includes(eventTitle)) {
@@ -310,7 +431,7 @@ export function App() {
 
     const hasFlagship = selectedRules.some(item => item.is_flagship);
     if (hasFlagship || (rule.is_flagship && selectedEvents.length > 0)) {
-      setErrorMessage('RESTRICTION: The flagship event must be selected on its own.');
+      showNotification('RESTRICTION: The flagship event must be selected on its own.');
       return;
     }
     if (rule.is_flagship) {
@@ -321,15 +442,15 @@ export function App() {
     const techCount = selectedRules.filter(item => !item.is_flagship && item.category === 'TECHNICAL').length;
     const nonTechCount = selectedRules.filter(item => !item.is_flagship && item.category === 'NON-TECHNICAL').length;
     if (eventCategory === 'TECHNICAL' && techCount >= 1) {
-      setErrorMessage('SELECTION LIMIT: Select only one Technical event.');
+      showNotification('SELECTION LIMIT: Select only one Technical event.');
       return;
     }
     if (eventCategory === 'NON-TECHNICAL' && nonTechCount >= 1) {
-      setErrorMessage('SELECTION LIMIT: Select only one Non-Technical event.');
+      showNotification('SELECTION LIMIT: Select only one Non-Technical event.');
       return;
     }
     if (selectedEvents.length >= 2) {
-      setErrorMessage('SELECTION LIMIT: Choose one Technical and one Non-Technical event, or one Flagship.');
+      showNotification('SELECTION LIMIT: Choose one Technical and one Non-Technical event, or one Flagship.');
       return;
     }
     setSelectedEvents([...selectedEvents, eventTitle]);
@@ -341,11 +462,11 @@ export function App() {
     const name = memberName.trim();
     const email = memberEmail.trim().toLowerCase();
     if (!name || !email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setErrorMessage('PARTICIPANT ERROR: Enter a full name and valid email address.');
+      showNotification('PARTICIPANT ERROR: Enter a full name and valid email address.');
       return;
     }
     if (participants.some(person => person.email.toLowerCase() === email)) {
-      setErrorMessage('DUPLICATE EMAIL: Add each person once, then assign that person to multiple event rosters using the checkboxes.');
+      showNotification('DUPLICATE EMAIL: Add each person once, then assign that person to multiple event rosters using the checkboxes.');
       return;
     }
     const person: ParticipantDraft = {
@@ -464,6 +585,7 @@ export function App() {
       regType: data.registration_type === 'TEAM' ? 'team' : 'individual',
       paymentMode: payment?.method === 'ON_SPOT' ? 'onspot' : 'online',
       paymentStatus: payment?.status ?? 'PENDING',
+      
       selectedEvents: eventRows.map(
         row => row.events?.[0]?.title ?? row.event_id
       ),
@@ -473,6 +595,7 @@ export function App() {
     };
 
     setCurrentPass(record);
+    
     triggerPrinterMechanism(record);
 
     setLookupMessage(
@@ -485,27 +608,47 @@ export function App() {
   const handleGeneratePass = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
+    setNotification(null);
 
-    if (authLoading || roleLoading) {
-      setErrorMessage('AUTHENTICATION CHECK IN PROGRESS. Please wait a moment.');
-      return;
-    }
-    if (!user || role !== 'PARTICIPANT') {
-      setErrorMessage('SIGN-IN REQUIRED: Sign in with a Participant account before submitting a registration.');
-      return;
-    }
-    if (!operativeCollege.trim() || !operativeDepartment.trim()) {
-      setErrorMessage('TEAM DETAILS REQUIRED: College and department are mandatory.');
-      return;
-    }
-    if (selectedEvents.length === 0) {
-      setErrorMessage('SELECTION ERROR: Please select at least one event.');
-      return;
-    }
-    if (participants.length === 0) {
-      setErrorMessage('PARTICIPANT ERROR: Add the participants before assigning event rosters.');
-      return;
-    }
+ if (authLoading || roleLoading) {
+  showNotification(
+    'AUTHENTICATION CHECK IN PROGRESS. Please wait a moment.',
+    'warning'
+  );
+  return;
+}
+   if (!user || role !== 'PARTICIPANT') {
+  showNotification(
+    'SIGN-IN REQUIRED: Sign in with a Participant account before submitting a registration.',
+    'error'
+  );
+  return;
+}
+
+if (!operativeCollege.trim() || !operativeDepartment.trim()) {
+  showNotification(
+    'TEAM DETAILS REQUIRED: College and department are mandatory.',
+    'error'
+  );
+  return;
+}
+
+if (selectedEvents.length === 0) {
+  showNotification(
+    'SELECTION ERROR: Please select at least one event.',
+    'error'
+  );
+  return;
+}
+
+if (participants.length === 0) {
+  showNotification(
+    'PARTICIPANT ERROR: Add the participants before assigning event rosters.',
+    'error'
+  );
+  return;
+}
+
 
     const selectedEventObjects = selectedEvents
       .map(title => SYMPOSIUM_CONFIG.events.find(item => item.title === title))
@@ -545,11 +688,13 @@ const validEventCombination =
   );
 
 if (!validEventCombination) {
-  setErrorMessage(
-    'EVENT RULE ERROR: Choose one Flagship event alone, or select one Technical event, one Non-Technical event, or one of each.'
+  showNotification(
+    'EVENT RULE ERROR: Choose one Flagship event alone, or select one Technical event, one Non-Technical event, or one of each.',
+    'error'
   );
   return;
 }
+
 
     let payloadEvents: Array<{
       event_id: string;
@@ -576,7 +721,7 @@ if (!validEventCombination) {
         };
       });
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Please check each event roster.');
+      showNotification(error instanceof Error ? error.message : 'Please check each event roster.');
       return;
     }
 
@@ -587,7 +732,7 @@ if (!validEventCombination) {
     }));
     const participantCount = uniquePeople.size;
     if (participantCount === 0) {
-      setErrorMessage('ROSTER ERROR: At least one participant must be assigned to an event.');
+      showNotification('ROSTER ERROR: At least one participant must be assigned to an event.');
       return;
     }
 
@@ -614,9 +759,11 @@ if (!validEventCombination) {
         } catch { /* keep the original function error */ }
         throw new Error(message);
       }
-      if (data?.error) throw new Error(data.error);
+     if (data?.error) throw new Error(data.error);
       const saved = data?.registration;
-      if (!saved?.registration_code) throw new Error('The server did not return a registration code. No pass was printed.');
+      if (!saved?.registration_code) {
+        throw new Error('The server did not return a registration code. No pass was printed.');
+      }
 
       const primary = Array.from(uniquePeople.values())[0];
       const record: RegistrationRecord = {
@@ -629,17 +776,32 @@ if (!validEventCombination) {
         regType: participantCount > 1 ? 'team' : 'individual',
         paymentMode,
         paymentStatus: saved.payment_status,
-        selectedEvents: selectedEventObjects.map(event => event.title),
+        selectedEvents: selectedEventObjects.map((event) => event.title),
         registeredAt: new Date().toISOString(),
         participantCount: Number(saved.participant_count ?? participantCount),
         amount: Number(saved.amount ?? participantCount * 250),
       };
+
       setCurrentPass(record);
-      triggerPrinterMechanism(record);
-      setLookupMessage(`REGISTRATION SAVED: ${record.passCode}. Payment status: ${record.paymentStatus}.`);
-    } catch (error) {
-      console.error('[AF2K27] Registration submission failed:', error);
-      setErrorMessage(error instanceof Error ? error.message : 'Registration failed. Please try again.');
+      if (saved?.registration_id) {
+        setPendingRegistrationId(String(saved.registration_id));
+      }
+    if (saved.payment_status === 'PAID' || paymentMode === 'onspot') {
+        triggerPrinterMechanism(record);
+        showNotification(
+          `REGISTRATION SAVED: ${record.passCode}. Payment status: ${record.paymentStatus}.`,
+          'success'
+        );
+      } else {
+        showNotification(
+          `REGISTRATION SAVED (${record.passCode}). Complete UPI payment & verify UTR reference to print your pass.`,
+          'warning'
+        );
+      }
+      showNotification(
+        `REGISTRATION SAVED: ${record.passCode}. Payment status: ${record.paymentStatus}.`,
+        'success'
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -741,6 +903,51 @@ if (!validEventCombination) {
           {backgroundMuted ? "UNMUTE" : "MUTE"}
         </button>
       </div>
+      {notification && (
+  <div className="fixed top-6 right-6 z-[9999] w-[calc(100%-2rem)] max-w-md">
+    <div
+      className={`border-2 bg-[#070910]/95 backdrop-blur-xl p-5 shadow-2xl ${
+        notification.type === 'error'
+          ? 'border-[#E71D36] shadow-[0_0_25px_rgba(231,29,54,0.35)]'
+          : notification.type === 'warning'
+          ? 'border-amber-400 shadow-[0_0_25px_rgba(251,191,36,0.25)]'
+          : 'border-[#00F0FF] shadow-[0_0_25px_rgba(0,240,255,0.25)]'
+      }`}
+    >
+      <div className="flex items-start gap-3">
+        <div className="text-xl font-bold">
+          {notification.type === 'error'
+            ? '✕'
+            : notification.type === 'warning'
+            ? '⚠'
+            : '✓'}
+        </div>
+
+        <div className="flex-1">
+          <div className="font-mono text-xs font-bold tracking-widest mb-2 text-[#00F0FF]">
+            {notification.type === 'error'
+              ? 'ACCESS DENIED'
+              : notification.type === 'warning'
+              ? 'SYSTEM WARNING'
+              : 'CLEARANCE CONFIRMED'}
+          </div>
+
+          <p className="font-mono text-xs text-[#EBE6DC]">
+            {notification.message}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setNotification(null)}
+          className="text-[#8A8D93] hover:text-white text-lg"
+        >
+          ×
+        </button>
+      </div>
+    </div>
+  </div>
+)}
       <style>{`
         @media print {
           @page {
@@ -820,12 +1027,12 @@ if (!validEventCombination) {
   </Suspense>
 </Canvas>
       </div>
-
-      <ClassifiedHUD
-        onOpenRulebook={() => setRulebookOpen(true)}
-        onJumpToSection={handleJumpToSection}
-      />
-
+<ClassifiedHUD
+  onOpenRulebook={() => setRulebookOpen(true)}
+  onJumpToSection={handleJumpToSection}
+  onAuthSuccess={handleAuthSuccess}
+  onOpenAdminLogs={() => setAdminLogsOpen(true)}
+/>
       <main className="relative z-10">
         <section
           id="scene-01"
@@ -834,7 +1041,7 @@ if (!validEventCombination) {
           <div className="max-w-7xl mx-auto w-full my-auto">
             <center><div className="inline-flex items-center gap-2 px-3 py-1 border border-[#E71D36]/60 bg-[#050508]/75 backdrop-blur-md font-mono text-[11px] tracking-[0.28em] text-[#E71D36] mb-6">
               <Radio className="w-3.5 h-3.5 animate-ping" />
-            <span>SECTOR 04 {SYMPOSIUM_CONFIG.code} STATE-LEVEL SYMPOSIUM </span>
+            <span>{SYMPOSIUM_CONFIG.code} STATE-LEVEL SYMPOSIUM </span>
            </div></center>
            
 
@@ -845,9 +1052,10 @@ if (!validEventCombination) {
     IDEAS FROM THE OTHER SIDE
   </h1>
 
-  <p className="max-w-xl mx-auto mt-6 font-sans text-base sm:text-xl text-[#EBE6DC]/90 leading-relaxed bg-[#050508]/65 backdrop-blur-sm p-4 border-l-2 border-[#E71D36] text-center">
-    {SYMPOSIUM_CONFIG.heroSubtext}
-  </p>
+  <p className="max-w-xl mx-auto mt-6 font-sans text-base sm:text-xl text-[#EBE6DC]/90 leading-relaxed bg-[#050508]/65 backdrop-blur-sm p-4 border-l-2 border-[#E71D36] text-center whitespace-pre-line">
+  {SYMPOSIUM_CONFIG.heroSubtext}
+</p>
+    
 
   <div className="mt-8 flex justify-center items-center">
     <button
@@ -867,7 +1075,7 @@ if (!validEventCombination) {
                 onMouseEnter={() => soundEngine.playHoverPulse()}
                 className="px-6 py-4 border border-white/25 bg-[#050508]/80 hover:border-[#00F0FF] text-[#EBE6DC] font-mono text-xs sm:text-sm tracking-[0.2em] uppercase transition-all"
               >
-                EXPLORE CASE FILES (06)
+                EXPLORE CASE FILES (09)
               </button></center>
             </div>
           </div>
@@ -878,7 +1086,7 @@ if (!validEventCombination) {
               <span className="text-[#EBE6DC]">SCROLL TO BREACH THE GATE</span>
             </div>
             <div>
-              {SYMPOSIUM_CONFIG.dates}{SYMPOSIUM_CONFIG.collegeName}
+              {SYMPOSIUM_CONFIG.dates}{SYMPOSIUM_CONFIG.deptName} {SYMPOSIUM_CONFIG.collegeName}
             </div>
           </div>
         </section>
@@ -937,7 +1145,7 @@ if (!validEventCombination) {
           <div className="max-w-7xl mx-auto w-full">
             <div className="max-w-2xl mb-14">
               <span className="font-mono text-xs tracking-[0.3em] text-[#E71D36]">
-                SCENE 03 FOUR DIMENSIONAL SECTORS
+                FOUR DIMENSIONAL SECTORS
               </span>
               <h2 className="stranger-title-solid text-4xl sm:text-6xl font-black mt-2">
                 ARTIFACTS OF THE RIFT.
@@ -982,7 +1190,7 @@ if (!validEventCombination) {
             <div className="flex flex-wrap items-end justify-between gap-6 mb-12">
               <div>
                 <span className="font-mono text-xs tracking-[0.3em] text-[#E71D36]">
-                  SCENE 04 HAWKINS LAB CASE FILES
+                  HAWKINS LAB CASE FILES
                 </span>
                 <h2 className="stranger-title-solid text-4xl sm:text-6xl font-black mt-2">
                   CLASSIFIED EVENTS.
@@ -990,7 +1198,7 @@ if (!validEventCombination) {
               </div>
 
               <div className="flex items-center gap-2 font-mono text-xs">
-                {(['ALL', 'TECHNICAL', 'NON-TECHNICAL'] as const).map((cat) => (
+                {(['ALL', 'FLAGSHIP', 'TECHNICAL', 'NON-TECHNICAL'] as const).map((cat) => (
                   <button
                     key={cat}
                     onClick={() => setFilterCategory(cat)}
@@ -1072,7 +1280,7 @@ if (!validEventCombination) {
           <div className="max-w-7xl mx-auto w-full">
             <div className="max-w-xl bg-[#050508]/85 border border-[#E71D36]/50 p-6 sm:p-8 backdrop-blur-md">
               <span className="font-mono text-xs tracking-[0.3em] text-[#00F0FF]">
-               SCENE 05 HAWKINS NIGHT BICYCLE PATROL
+               HAWKINS NIGHT BICYCLE PATROL
               </span>
               <h2 className="stranger-title-solid text-3xl sm:text-5xl font-black mt-2">
                 THE CHRONO TIMELINE.
@@ -1123,16 +1331,14 @@ if (!validEventCombination) {
           >
             <div className="lg:col-span-7 bg-[#070910]/90 border-2 border-[#E71D36] p-8 sm:p-10 backdrop-blur-xl shadow-neon">
               <div className="flex items-center gap-2 font-mono text-xs tracking-[0.25em] text-[#E71D36]">
-                <Flame className="w-4 h-4" />
-                <span> SCENE 06 LAB CLEARANCE & THERMAL PRINTER STATION </span>
+             
+              
               </div>
 
               <h2 className="stranger-title-solid text-3xl sm:text-5xl font-black mt-2">
                 SECURITY CLEARANCE PASS.
               </h2>
-              <p className="font-mono text-xs text-[#00F0FF] mt-1">
-                ALL-ACCESS DELEGATE FEE: {SYMPOSIUM_CONFIG.registrationFee}
-              </p>
+              
 
               <div className="mt-5 p-3.5 bg-black/60 border border-[#00F0FF]/40 font-mono text-xs space-y-2">
                 <div className="text-[#00F0FF] font-bold flex items-center gap-2">
@@ -1144,7 +1350,7 @@ if (!validEventCombination) {
                     type="text"
                     value={referralIdInput}
                     onChange={(e) => setReferralIdInput(e.target.value)}
-                    placeholder="Paste Code (e.g. HK-2K27-101)"
+                    placeholder="Paste Code"
                     className="flex-1 px-3 py-2 bg-[#12161F] border border-white/20 text-[#EBE6DC] focus:border-[#00F0FF] outline-none"
                   />
                   <button
@@ -1160,15 +1366,11 @@ if (!validEventCombination) {
                 )}
               </div>
 
-              {errorMessage && (
-                <div className="mt-4 p-3 bg-red-950/80 border border-[#E71D36] text-[#ff8090] font-mono text-xs flex items-start gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                  <span>{errorMessage}</span>
-                </div>
-              )}
+              
 
               <form onSubmit={handleGeneratePass} className="mt-6 space-y-5 font-mono text-xs">
-                {!user ? (
+                
+                {/* {!user ? (
                   <div className="p-3 border border-[#E71D36]/60 bg-[#E71D36]/10 text-[#ff9aa6]">
                     SIGN IN WITH A PARTICIPANT ACCOUNT USING THE AUTH PANEL BEFORE REGISTERING.
                   </div>
@@ -1176,7 +1378,7 @@ if (!validEventCombination) {
                   <div className="p-3 border border-[#00F0FF]/40 bg-black/40 text-[#00F0FF]">
                     AUTHENTICATED: {user.email} · ROLE: {role ?? (roleLoading ? 'VERIFYING…' : 'NOT ASSIGNED')}
                   </div>
-                )}
+                )} */}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
@@ -1208,7 +1410,7 @@ if (!validEventCombination) {
                       className="px-3 py-2.5 bg-[#12161F] border border-white/20 text-[#EBE6DC] focus:border-[#00F0FF] outline-none" />
                     <input type="email" value={memberEmail} onChange={e => setMemberEmail(e.target.value)} placeholder="EMAIL ADDRESS *"
                       className="px-3 py-2.5 bg-[#12161F] border border-white/20 text-[#EBE6DC] focus:border-[#00F0FF] outline-none" />
-                    <input value={memberPhone} onChange={e => setMemberPhone(e.target.value)} placeholder="PHONE (OPTIONAL)"
+                    <input value={memberPhone} onChange={e => setMemberPhone(e.target.value)} placeholder="PHONE"
                       className="px-3 py-2.5 bg-[#12161F] border border-white/20 text-[#EBE6DC] focus:border-[#00F0FF] outline-none" />
                     <select value={memberYear} onChange={e => setMemberYear(e.target.value)}
                       className="px-3 py-2.5 bg-[#12161F] border border-white/20 text-[#EBE6DC] focus:border-[#00F0FF] outline-none">
@@ -1236,7 +1438,7 @@ if (!validEventCombination) {
                 </div>
 
                 <div>
-                  <label className="block text-[#8A8D93] mb-2">SELECT DOSSIERS / EVENTS (ONE TECH + ONE NON-TECH OR ONE FLAGSHIP)</label>
+                  <label className="block text-[#8A8D93] mb-2">SELECT DOSSIERS</label>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-56 overflow-y-auto p-2 bg-black/40 border border-white/10">
                     {SYMPOSIUM_CONFIG.events.map(ev => {
                       const rule = getEventRule(ev.id);
@@ -1291,7 +1493,7 @@ if (!validEventCombination) {
                     </select>
                   </div>
                   <div className="p-3 border border-[#00F0FF]/30 bg-black/50 flex flex-col justify-center">
-                    <span className="text-[10px] text-[#8A8D93]">UNIQUE PARTICIPANTS / ESTIMATED FEE</span>
+                    <span className="text-[10px] text-[#8A8D93]">UNIQUE PARTICIPANTS * ESTIMATED FEE</span>
                     <span className="text-lg text-[#00F0FF] font-bold">
                       {new Set(selectedEvents.flatMap(title => {
                         const event = SYMPOSIUM_CONFIG.events.find(item => item.title === title);
@@ -1304,6 +1506,88 @@ if (!validEventCombination) {
                     <span className="text-[9px] text-[#8A8D93]">Shared members are charged only once. Online payments remain PENDING until verified.</span>
                   </div>
                 </div>
+                {paymentMode === 'online' && estimatedAmount > 0 && (
+  <div className="sm:col-span-2 p-4 border border-[#00F0FF]/50 bg-black/60 space-y-3">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <span className="text-[#00F0FF] font-bold tracking-wider">
+       <center>SCAN & PAY</center>
+      </span>
+      <span className="text-[#EBE6DC] font-bold">AMOUNT: ₹{estimatedAmount}</span>
+    </div>
+
+    <div className="flex flex-col sm:flex-row items-center gap-4">
+      <div className="p-2.5 bg-white rounded shrink-0">
+        <QRCodeSVG value={upiPaymentUri} size={128} />
+      </div>
+
+      <div className="flex-1 w-full space-y-2">
+       <div className="text-[10px] text-[#8A8D93]">
+  PAYEE: <span className="text-[#EBE6DC]">{PAYEE_NAME}</span> · REF CODE:{' '}
+  <span className="text-[#00F0FF]">{txnRef}</span>
+</div>
+
+        <label className="block text-[10px] text-[#8A8D93]">
+          ENTER UPI UTR - TRANSACTION REFERENCE AFTER PAYING
+        </label>
+        <div className="flex gap-2">
+          <input
+            type="text"
+            value={upiRefId}
+            onChange={(e) => setUpiRefId(e.target.value.trim())}
+            placeholder="e.g. 634819204512"
+            className="flex-1 px-3 py-2 bg-[#12161F] border border-white/20 text-[#EBE6DC] focus:border-[#00F0FF] outline-none"
+          />
+          <button
+            type="button"
+            disabled={isVerifyingPayment || !upiRefId}
+            onClick={async () => {
+              if (!currentPass) {
+                showNotification(
+                  'Submit the registration form first to generate your pass code, then verify your UPI reference.',
+                  'warning'
+                );
+                return;
+              }
+              setIsVerifyingPayment(true);
+              try {
+                const { data, error } = await supabase.functions.invoke('verify-upi-payment', {
+                  body: {
+                    pass_code: currentPass.passCode,
+                    upi_reference_id: upiRefId,
+                  },
+                });
+                if (error) throw error;
+                if (data?.status === 'PAID') {
+                  setCurrentPass((prev) => (prev ? { ...prev, paymentStatus: 'PAID' } : prev));
+                  showNotification(
+                    `PAYMENT SUCCESS: UPI reference ${upiRefId} verified and marked PAID.`,
+                    'success'
+                  );
+                } else {
+                  showNotification(
+                    data?.message || 'UPI reference submitted for verification.',
+                    'warning'
+                  );
+                }
+              } catch (err) {
+                showNotification(
+                  err instanceof Error ? err.message : 'Could not verify UPI reference.',
+                  'error'
+                );
+              } finally {
+                setIsVerifyingPayment(false);
+              }
+            }}
+            className="px-4 py-2 bg-[#00F0FF] text-black font-bold uppercase tracking-wider hover:bg-[#5cf5ff] transition-all disabled:opacity-40"
+          >
+            {isVerifyingPayment ? 'CHECKING…' : 'VERIFY & CONFIRM PAID'}
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+)}
+
 
                 <div className="pt-3 flex flex-wrap items-center gap-4">
                   <button type="submit" disabled={isPrinting || isSubmitting || authLoading || roleLoading}
@@ -1356,7 +1640,7 @@ if (!validEventCombination) {
                           HAWKINS NATIONAL LABORATORY
                         </div>
                         <div className="text-[10px] text-gray-600">
-                          SECTOR 04 AF2K27 REGISTRATION PASS
+                          AF2K27 REGISTRATION PASS
                         </div>
                         <div className="text-xs font-bold text-[#E71D36] mt-1">
                           {currentPass.passCode}
@@ -1422,7 +1706,7 @@ if (!validEventCombination) {
                       <div className="pt-2 border-t border-black/20 text-center flex flex-col items-center">
                         <QrCode className="w-12 h-12 text-black" />
                         <span className="text-[8px] text-gray-500 tracking-widest mt-1">
-                          REGISTRATION RECEIPT · PRESENT WITH PAYMENT PROOF
+                          REGISTRATION RECEIPT
                         </span>
                       </div>
 
@@ -1448,7 +1732,7 @@ if (!validEventCombination) {
                           className="py-2 px-4 bg-[#00F0FF] text-black text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 hover:bg-[#5cf5ff] transition-all shadow-md"
                         >
                           <Download className="w-3.5 h-3.5" />
-                          <span>DOWNLOAD PASS (PNG/SINGLE PAGE)</span>
+                          <span>DOWNLOAD PASS</span>
                         </button>
                       </div>
                     </div>
@@ -1457,7 +1741,7 @@ if (!validEventCombination) {
                       <Printer className="w-8 h-8 text-[#00F0FF] mx-auto animate-bounce" />
                       <div>AWAITING THERMAL EMISSION</div>
                       <div className="text-[10px] text-gray-500">
-                        Fill form or lookup ID to print pass.
+                        Fill form to print pass.
                       </div>
                     </div>
                   )}
@@ -1473,7 +1757,7 @@ if (!validEventCombination) {
         >
           <div className="max-w-7xl mx-auto w-full my-auto text-center">
             <span className="font-mono text-xs tracking-[0.35em] text-[#E71D36]">
-              SCENE 07 THE MIND FLAYER NEXUS
+              THE MIND FLAYER NEXUS
             </span>
             <h2 className="stranger-title text-4xl sm:text-7xl lg:text-8xl font-black mt-4 neon-flicker">
               THE NEXT DIMENSION
@@ -1491,9 +1775,9 @@ if (!validEventCombination) {
                 <div className="text-[#E71D36] font-bold tracking-widest">
                   01. HAWKINS SECTOR VENUE
                 </div>
-                <div className="font-display text-lg text-[#EBE6DC] font-bold">
-                  {SYMPOSIUM_CONFIG.collegeName}
-                </div>
+                <div className="text-[#EBE6DC] font-bold">{SYMPOSIUM_CONFIG.deptName}</div>
+<div className="text-[#8A8D93] text-xs">{SYMPOSIUM_CONFIG.collegeName}</div>
+            
                 <p className="text-[#8A8D93] leading-relaxed">
                   {SYMPOSIUM_CONFIG.venueName}
                   <br />
@@ -1507,49 +1791,60 @@ if (!validEventCombination) {
                   02. LAB DIRECTORS (FACULTY)
                 </div>
                 {SYMPOSIUM_CONFIG.contacts.facultyConveners.map((fac, i) => (
-                  <div key={i} className="pt-1">
-                    <div className="text-[#EBE6DC] font-bold">{fac.name}</div>
-                    <div className="text-[#8A8D93] text-[11px]">{fac.role} — {fac.dept}</div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="space-y-2">
-                <div className="text-[#E71D36] font-bold tracking-widest">
-                  03. FIELD COMMANDERS (STUDENTS)
-                </div>
-                {SYMPOSIUM_CONFIG.contacts.studentSecretaries.map((st, i) => (
-                  <div key={i} className="pt-1">
-                    <div className="text-[#EBE6DC] font-bold">{st.name} ({st.role})</div>
-                    <a
-                      href={`tel:${st.phone}`}
-                      className="text-[#00F0FF] hover:underline block text-[11px]"
-                    >
-                      {st.phone}
-                      </a>
-                  </div>
-                ))}
-              </div>
-
-              <div className="space-y-2">
-                <div className="text-[#E71D36] font-bold tracking-widest">
-                  04. RADIO FREQUENCIES
-                </div>
-                <div className="flex flex-col gap-2 pt-1">
-                  {SYMPOSIUM_CONFIG.contacts.socials.map((soc, i) => (
-                    <a
-                      key={i}
-                      href={soc.href}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-[#EBE6DC] hover:text-[#E71D36] flex items-center justify-between border-b border-white/10 pb-1.5"
-                    >
-                      <span>{soc.label}</span>
-                      <ArrowUpRight className="w-3.5 h-3.5" />
-                    </a>
+                    <div key={i} className="pt-1">
+                      <div className="text-[#EBE6DC] font-bold">{fac.name}</div>
+                      <div className="text-[#8A8D93] text-[11px]">{fac.role}</div>
+                      {fac.secondaryRole && (
+                        <div className="text-[#8A8D93] text-[11px]">{fac.secondaryRole}</div>
+                      )}
+                      <div className="text-[#8A8D93] text-[11px]">{fac.dept}</div>
+                    </div>
                   ))}
-                </div>
+                                  
               </div>
+
+           <div className="space-y-2">
+  <div className="text-[#E71D36] font-bold tracking-widest">
+    03. FIELD COMMANDERS (STUDENTS)
+  </div>
+
+  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2">
+    {SYMPOSIUM_CONFIG.contacts.studentSecretaries.map((st, i) => (
+      <div key={i} className="pt-1 min-w-0">
+        <div className="text-[#EBE6DC] font-bold truncate">{st.name}</div>
+        <div className="text-[#8A8D93] text-[11px] leading-tight">{st.role}</div>
+        <a
+          href={`tel:${st.phone}`}
+          className="text-[#00F0FF] hover:underline block text-[11px] mt-0.5"
+        >
+          {st.phone}
+        </a>
+      </div>
+    ))}
+  </div>
+</div>
+<div className="space-y-2">
+  <div className="text-[#E71D36] font-bold tracking-widest">
+    04. RADIO FREQUENCIES
+  </div>
+  <div className="flex flex-col gap-2 pt-1">
+    {SYMPOSIUM_CONFIG.contacts.socials.map((soc, i) => (
+      <a
+        key={i}
+        href={soc.href}
+        target={soc.href.startsWith('http') ? '_blank' : undefined}
+        rel={soc.href.startsWith('http') ? 'noreferrer' : undefined}
+        className="text-[#EBE6DC] hover:text-[#E71D36] flex items-center justify-between gap-2 border-b border-white/10 pb-1.5"
+      >
+        <span className="flex items-center gap-2 min-w-0">
+          {getSocialIcon(soc.href)}
+          <span className="truncate">{soc.label}</span>
+        </span>
+        <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
+      </a>
+    ))}
+  </div>
+</div>
             </div>
 
             <div className="mt-8 pt-6 border-t border-white/10 flex flex-wrap items-center justify-between gap-4 font-mono text-[11px] text-[#8A8D93]">
@@ -1571,6 +1866,12 @@ if (!validEventCombination) {
         onSelectRegister={handleSelectRegisterForEvent}
       />
       <RulebookModal open={rulebookOpen} onClose={() => setRulebookOpen(false)} />
+        {role === 'ADMIN' && (
+        <AdminLogsModal
+          open={adminLogsOpen}
+          onClose={() => setAdminLogsOpen(false)}
+        />
+      )}
     </div>
   );
 }

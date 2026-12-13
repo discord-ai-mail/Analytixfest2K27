@@ -243,12 +243,12 @@ const HawkinsNormalWorldAndEleven: React.FC = () => {
         <group ref={psychicRingsRef} position={[0, 1.45, 2.2]}>
           {[1.1, 1.8, 2.6].map((radius, idx) => (
             <mesh key={idx} position={[0, 0, idx * 0.9]}>
-              <torusGeometry args={[radius, 0.03, 12, 48]} />
-              <meshBasicMaterial
+              {/* <torusGeometry args={[radius, 0.03, 12, 48]} /> */}
+              {/* <meshBasicMaterial
                 color={idx % 2 === 0 ? '#E71D36' : '#00F0FF'}
                 transparent
                 opacity={0.75}
-              />
+              /> */}
             </mesh>
           ))}
         </group>
@@ -370,33 +370,34 @@ const DimensionalRiftGate: React.FC = () => {
         />
       </mesh>
 
-      <group ref={outerRingRef}>
-        {Array.from({ length: 12 }).map((_, i) => {
-          const angle = (i / 12) * Math.PI * 2;
-          const rx = Math.cos(angle) * 3.8;
-          const ry = Math.sin(angle) * 5.6;
-          return (
-            <mesh
-              key={i}
-              position={[rx, ry, (i % 2 === 0 ? 1 : -1) * 0.5]}
-              rotation={[angle * 0.3, angle, i * 0.5]}
-            >
-              <torusKnotGeometry args={[0.45, 0.08, 48, 8, 2, 3]} />
-              <meshStandardMaterial
-                color="#090b10"
-                emissive="#E71D36"
-                emissiveIntensity={0.4}
-                roughness={0.2}
-                metalness={0.4}
-              />
-            </mesh>
-          );
-        })}
-      </group>
+     
+    //   {/* <group ref={outerRingRef}>
+    //     {Array.from({ length: 12 }).map((_, i) => {
+    //       const angle = (i / 12) * Math.PI * 2;
+    //       const rx = Math.cos(angle) * 3.8;
+    //       const ry = Math.sin(angle) * 5.6;
+    //       return (
+    //         <mesh
+    //           key={i}
+    //           position={[rx, ry, (i % 2 === 0 ? 1 : -1) * 0.5]}
+    //           rotation={[angle * 0.3, angle, i * 0.5]}
+    //         >
+    //           <torusKnotGeometry args={[0.45, 0.08, 48, 8, 2, 3]} />
+    //           <meshStandardMaterial
+    //             color="#090b10"
+    //             emissive="#E71D36"
+    //             emissiveIntensity={0.4}
+    //             roughness={0.2}
+    //             metalness={0.4}
+    //           />
+    //         </mesh>
+    //       );
+    //     })}
+    //   </group> */}
 
-      <pointLight color="#E71D36" intensity={18} distance={28} decay={2} />
-      <pointLight color="#00F0FF" position={[0, 2, 1.5]} intensity={6} distance={15} decay={2} />
-    </group>
+    //   <pointLight color="#E71D36" intensity={18} distance={28} decay={2} />
+    //   <pointLight color="#00F0FF" position={[0, 2, 1.5]} intensity={6} distance={15} decay={2} />
+    // </group>
   );
 };
 
@@ -423,9 +424,9 @@ const VecnaHenryCreelSanctum: React.FC = () => {
 
   return (
     <group position={[4.2, -0.2, -40]} rotation={[0, -0.35, 0]}>
-      {vineTendrils.map((pts, i) => (
+      {/* {vineTendrils.map((pts, i) => (
         <Line key={i} points={pts} color="#E71D36" lineWidth={3.5} />
-      ))}
+      ))} */}
 
       <SketchfabModel
         url="/models/vecna.glb"

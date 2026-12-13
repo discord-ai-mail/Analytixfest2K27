@@ -6,7 +6,7 @@ import './auth-widget.css';
 interface AuthWidgetProps {
   open: boolean;
   onClose: () => void;
-  onAuthenticated?: () => void;
+  onAuthenticated?: (action: 'signin' | 'signup', email: string) => void;
 }
 
 type AuthMode = 'signin' | 'signup';
@@ -25,25 +25,16 @@ export default function AuthWidget({
   const [error, setError] = useState<string | null>(null);
   const [pendingNavigation, setPendingNavigation] = useState(false);
 
+const [pendingAction, setPendingAction] = useState<'signin' | 'signup' | null>(null);
+
   useEffect(() => {
-  if (
-    pendingNavigation &&
-    user &&
-    role &&
-    !loading &&
-    !roleLoading
-  ) {
-    onAuthenticated?.();
-    setPendingNavigation(false);
-  }
-}, [
-  pendingNavigation,
-  user,
-  role,
-  loading,
-  roleLoading,
-  onAuthenticated,
-]);
+    if (pendingAction && user && role && !loading && !roleLoading) {
+      onAuthenticated?.(pendingAction, user.email ?? '');
+      setPendingAction(null);
+      onClose(); // Close the auth modal without navigating away
+    }
+  }, [pendingAction, user, role, loading, roleLoading, onAuthenticated, onClose]);
+
 
  const submit = async (event: FormEvent<HTMLFormElement>) => {
   event.preventDefault();
@@ -62,9 +53,9 @@ export default function AuthWidget({
 
       if (data.session) {
         setMessage('Account created and signed in. Your PARTICIPANT role is being verified.');
-        setPendingNavigation(true);
+        setPendingAction('signup')
       } else {
-        setMessage('Account created. Check your email to confirm the account, then sign in.');
+        setMessage('Account created sucessfully');
       }
     } else {
       const { error: signInError } = await supabase.auth.signInWithPassword({
@@ -75,7 +66,7 @@ export default function AuthWidget({
       if (signInError) throw signInError;
 
       setMessage('Sign-in successful. Verifying your assigned role...');
-      setPendingNavigation(true);
+      setPendingAction('signin')
     }
 
     setPassword('');
@@ -175,7 +166,7 @@ export default function AuthWidget({
               </form>
             </>
           )}
-          <p className="af-auth-foot">SECURE AUTHENTICATION · POWERED BY SUPABASE</p>
+          <p className="af-auth-foot">ANALYTIXFEST AUTHENTICATION</p>
         </section>
       )}
     </div>

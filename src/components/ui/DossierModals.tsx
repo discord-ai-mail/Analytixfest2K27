@@ -162,11 +162,19 @@ export const RulebookModal: React.FC<{ open: boolean; onClose: () => void }> = (
         </div>
 
         <div className="my-6 space-y-3 font-mono text-xs text-[#EBE6DC]/90 leading-relaxed">
-          <p>01. All operatives must carry a valid College Photo ID card and their AF2K27 Security Clearance Pass.</p>
-          <p>02. Reporting time at Hawkins Lab Main Gate is strictly 08:30 AM IST. Online & On-Spot verification closes at 09:30 AM.</p>
-          <p>03. Operatives with a single ₹250 Clearance Pass may participate in up to 2 Technical + 2 Non-Technical events (subject to parallel slot timings).</p>
-          <p>04. Dress Code: Smart Casuals or Formal Attire. Laptop & chargers are mandatory for Project 002 & Project 003.</p>
-          <p>05. Certificates of Merit & Participation endorsed by the Department of CSE will be issued to all verified attendees.</p>
+           <p>A maximum of 26 participants per department is permitted from each participating college.</p>
+     <p>Registration Process: Both solo and team registrations are accepted (subject to individual event team size limits).</p>
+    <p> On-spot registration opens at 8:30 AM and closes strictly at 9:15 AM at the Multipurpose Auditorium.</p>
+     <p>Event Participation Limit: A participant may take part in a maximum of two events in total: one Technical event and one NonTechnical event.</p>
+     <p>Exclusivity Rule: Participants registering for Vecnas Paradox (Buildathon – Flagship Event) or Arcade Draft (IPL Auction) are strictly not permitted to participate in any other event.</p>
+    <p> Mandatory Verification Documents: All participants must carry a valid College ID Card along with a Bonafide Certificate (mandatory).</p>
+     <p>Online-registered participants must additionally produce their Hawkins ID Pass as proof of registration receipt.</p>
+     <p>Dress Code: Boys: Formal attire must be strictly maintained. Girls: Chudithar or Top with Shawl must be worn.</p>
+     <p>Event-Specific Exception: Participants of Surfer Boy Pitch (Adzap) and Hellfire Boardroom (Corporate Walk) may dress according to their respective event criteria.</p>
+     <p>Hospitality: Refreshments and lunch will be provided to all registered participants.</p>
+     <p>Campus Discipline & Access: Only registered participants and accompanying faculty members from the respective colleges will be entertained inside the event premises. Outsiders or unauthorized visitors are strictly prohibited to prevent unnecessary commotion.</p>
+     <p>Finality: Any form of malpractice, violation of rules, or campus indiscipline will result in immediate disqualification. The decision of the judges and event heads shall be final and binding</p>
+ 
         </div>
 
         <div className="flex flex-wrap justify-end gap-3 pt-4 border-t border-white/10">
