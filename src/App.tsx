@@ -211,7 +211,7 @@ const handleAuthSuccess = (action: 'signin' | 'signup', userEmail: string) => {
   };
 
 
-const SBI_UPI_ID = 'kevinlazarus03@oksbi'; 
+const SBI_UPI_ID = 'abi347489@oksbi'; 
 const PAYEE_NAME = 'ANALYTIXFEST 2K27';
 
 const estimatedParticipants = new Set(
