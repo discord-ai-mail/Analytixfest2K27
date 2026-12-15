@@ -1,4 +1,4 @@
-import React, { Suspense, useEffect, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useRef, useState, useMemo} from 'react';
 import { useAuth } from './auth/AuthProvider';
 import { supabase } from './lib/supabase';
 import { Canvas } from '@react-three/fiber';
@@ -25,8 +25,172 @@ import { soundEngine } from './utils/soundEngine';
 import {Globe, Instagram, Mail, Phone } from 'lucide-react';
 import { AdminLogsModal } from './components/ui/AdminLogsModal';
 import { QRCodeSVG } from 'qrcode.react';
+import { TRICHY_COLLEGES } from './data/trichyColleges';
 
+export function RegistrationCollegeFields({
+  onChange,
+}: {
+  onChange: (data: { college: string; degree: string; specialization: string }) => void;
+}) {
+  const [selectedCollege, setSelectedCollege] = useState('');
+  const [customCollege, setCustomCollege] = useState('');
+  const [selectedDegree, setSelectedDegree] = useState('');
+  const [selectedSpec, setSelectedSpec] = useState('');
 
+  const isOtherCollege = selectedCollege === '__OTHER__';
+
+  // Filter degrees based on chosen college
+  const availableDegrees = useMemo(() => {
+    const found = TRICHY_COLLEGES.find((c) => c.name === selectedCollege);
+    return found ? found.degrees : [];
+  }, [selectedCollege]);
+
+  // Filter specializations based on chosen degree
+  const availableSpecs = useMemo(() => {
+    const found = availableDegrees.find((d) => d.degree === selectedDegree);
+    return found ? found.specializations : [];
+  }, [availableDegrees, selectedDegree]);
+
+  const emitChange = (college: string, degree: string, specialization: string) => {
+    onChange({ college, degree, specialization });
+  };
+
+  const handleCollegeChange = (val: string) => {
+    setSelectedCollege(val);
+    setSelectedDegree('');
+    setSelectedSpec('');
+    if (val !== '__OTHER__') {
+      setCustomCollege('');
+      emitChange(val, '', '');
+    } else {
+      emitChange('', '', '');
+    }
+  };
+
+  const handleDegreeChange = (val: string) => {
+    setSelectedDegree(val);
+    const degObj = availableDegrees.find((d) => d.degree === val);
+    const autoSpec = degObj?.specializations.length === 1 ? degObj.specializations[0] : '';
+    setSelectedSpec(autoSpec);
+    emitChange(isOtherCollege ? customCollege : selectedCollege, val, autoSpec);
+  };
+
+  const handleSpecChange = (val: string) => {
+    setSelectedSpec(val);
+    emitChange(isOtherCollege ? customCollege : selectedCollege, selectedDegree, val);
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* 1. College Dropdown */}
+      <div>
+        <label className="block text-sm font-medium mb-1">College / Institution</label>
+        <select
+          required
+          value={selectedCollege}
+          onChange={(e) => handleCollegeChange(e.target.value)}
+          className="w-full rounded-lg border px-3 py-2 bg-transparent"
+        >
+          <option value="" disabled>Select your college</option>
+          {TRICHY_COLLEGES.map((col) => (
+            <option key={col.name} value={col.name}>
+              {col.name}
+            </option>
+          ))}
+          <option value="__OTHER__">Other College (Enter manually)</option>
+        </select>
+      </div>
+
+      {/* Fallback input if "Other College" is picked */}
+      {isOtherCollege && (
+        <div>
+          <label className="block text-sm font-medium mb-1">Enter College Name</label>
+          <input
+            type="text"
+            required
+            placeholder="Full name of your college"
+            value={customCollege}
+            onChange={(e) => {
+              setCustomCollege(e.target.value);
+              emitChange(e.target.value, selectedDegree, selectedSpec);
+            }}
+            className="w-full rounded-lg border px-3 py-2 bg-transparent"
+          />
+        </div>
+      )}
+
+      {/* 2. Degree Dropdown (or text input if Other College) */}
+      <div>
+        <label className="block text-sm font-medium mb-1">Degree</label>
+        {!isOtherCollege ? (
+          <select
+            required
+            disabled={!selectedCollege}
+            value={selectedDegree}
+            onChange={(e) => handleDegreeChange(e.target.value)}
+            className="w-full rounded-lg border px-3 py-2 bg-transparent disabled:opacity-50"
+          >
+            <option value="" disabled>
+              {selectedCollege ? 'Select your degree' : 'Select college first'}
+            </option>
+            {availableDegrees.map((deg) => (
+              <option key={deg.degree} value={deg.degree}>
+                {deg.degree}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <input
+            type="text"
+            required
+            placeholder="e.g., B.Sc, B.Tech, MCA"
+            value={selectedDegree}
+            onChange={(e) => {
+              setSelectedDegree(e.target.value);
+              emitChange(customCollege, e.target.value, selectedSpec);
+            }}
+            className="w-full rounded-lg border px-3 py-2 bg-transparent"
+          />
+        )}
+      </div>
+
+      {/* 3. Specialization Dropdown (or text input if Other College) */}
+      <div>
+        <label className="block text-sm font-medium mb-1">Department / Specialization</label>
+        {!isOtherCollege ? (
+          <select
+            required
+            disabled={!selectedDegree}
+            value={selectedSpec}
+            onChange={(e) => handleSpecChange(e.target.value)}
+            className="w-full rounded-lg border px-3 py-2 bg-transparent disabled:opacity-50"
+          >
+            <option value="" disabled>
+              {selectedDegree ? 'Select specialization' : 'Select degree first'}
+            </option>
+            {availableSpecs.map((spec) => (
+              <option key={spec} value={spec}>
+                {spec}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <input
+            type="text"
+            required
+            placeholder="e.g., Computer Science, Data Science"
+            value={selectedSpec}
+            onChange={(e) => {
+              setSelectedSpec(e.target.value);
+              emitChange(customCollege, selectedDegree, e.target.value);
+            }}
+            className="w-full rounded-lg border px-3 py-2 bg-transparent"
+          />
+        )}
+      </div>
+    </div>
+  );
+}
 
 function getSocialIcon(href: string) {
   if (href.includes('instagram.com')) {
@@ -187,7 +351,9 @@ export function App() {
   const [upiRefId, setUpiRefId] = useState('');
 const [pendingRegistrationId, setPendingRegistrationId] = useState<string | null>(null);
 const [isVerifyingPayment, setIsVerifyingPayment] = useState(false);
+const [proofFile, setProofFile] = useState<File | null>(null);
 const draftTxnRefRef = useRef(`HK-27-${Math.floor(1000 + Math.random() * 9000)}`);
+
 
 
 const [notification, setNotification] = useState<{
@@ -211,7 +377,7 @@ const handleAuthSuccess = (action: 'signin' | 'signup', userEmail: string) => {
   };
 
 
-const SBI_UPI_ID = 'abi347489@oksbi'; 
+const SBI_UPI_ID = 'kevinlazarus03@oksbi'; 
 const PAYEE_NAME = 'ANALYTIXFEST 2K27';
 
 const estimatedParticipants = new Set(
@@ -295,6 +461,7 @@ useEffect(() => {
 
   const printerChassisRef = useRef<HTMLDivElement>(null);
   const receiptPaperRef = useRef<HTMLDivElement>(null);
+
 
   useEffect(() => {
     const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -1537,51 +1704,139 @@ if (!validEventCombination) {
             placeholder="e.g. 634819204512"
             className="flex-1 px-3 py-2 bg-[#12161F] border border-white/20 text-[#EBE6DC] focus:border-[#00F0FF] outline-none"
           />
-          <button
-            type="button"
-            disabled={isVerifyingPayment || !upiRefId}
-            onClick={async () => {
-              if (!currentPass) {
-                showNotification(
-                  'Submit the registration form first to generate your pass code, then verify your UPI reference.',
-                  'warning'
-                );
-                return;
-              }
-              setIsVerifyingPayment(true);
-              try {
-                const { data, error } = await supabase.functions.invoke('verify-upi-payment', {
-                  body: {
-                    pass_code: currentPass.passCode,
-                    upi_reference_id: upiRefId,
-                  },
-                });
-                if (error) throw error;
-                if (data?.status === 'PAID') {
-                  setCurrentPass((prev) => (prev ? { ...prev, paymentStatus: 'PAID' } : prev));
-                  showNotification(
-                    `PAYMENT SUCCESS: UPI reference ${upiRefId} verified and marked PAID.`,
-                    'success'
-                  );
-                } else {
-                  showNotification(
-                    data?.message || 'UPI reference submitted for verification.',
-                    'warning'
-                  );
-                }
-              } catch (err) {
-                showNotification(
-                  err instanceof Error ? err.message : 'Could not verify UPI reference.',
-                  'error'
-                );
-              } finally {
-                setIsVerifyingPayment(false);
-              }
-            }}
-            className="px-4 py-2 bg-[#00F0FF] text-black font-bold uppercase tracking-wider hover:bg-[#5cf5ff] transition-all disabled:opacity-40"
-          >
-            {isVerifyingPayment ? 'CHECKING…' : 'VERIFY & CONFIRM PAID'}
-          </button>
+          <label className="block text-[10px] text-[#8A8D93]">
+  PAYMENT SCREENSHOT PROOF (OPTIONAL BACKUP IF BANK SYNC IS DELAYED)
+</label>
+<input
+  type="file"
+  accept="image/*"
+  onChange={(e) => setProofFile(e.target.files?.[0] ?? null)}
+  className="w-full text-[10px] text-[#EBE6DC] file:mr-3 file:py-1.5 file:px-3 file:border file:border-[#00F0FF]/50 file:bg-[#12161F] file:text-[#00F0FF] file:font-mono"
+/>
+       <button
+  type="button"
+  disabled={isVerifyingPayment || !upiRefId}
+  onClick={async () => {
+   if (!currentPass) {
+  showNotification(
+    'Submit the registration form first to generate your pass code, then verify your UPI reference.',
+    'warning'
+  );
+  return;
+}
+
+const cleanRef = upiRefId.trim().toUpperCase();
+if (cleanRef.length < 8) {
+  showNotification('Enter a valid UPI Transaction Reference / UTR ID.', 'error');
+  return;
+}
+
+setIsVerifyingPayment(true);
+try {
+  let uploadedProofPath: string | null = null;
+  if (proofFile && user) {
+    const ext = proofFile.name.split('.').pop() || 'png';
+    const filePath = `${user.id}/${currentPass.passCode}-${Date.now()}.${ext}`;
+    const { error: uploadErr } = await supabase.storage
+      .from('payment-proofs')
+      .upload(filePath, proofFile, { upsert: false });
+    if (!uploadErr) uploadedProofPath = filePath;
+  }
+
+  const { data, error } = await supabase.functions.invoke('verify-upi-payment', {
+    body: {
+      pass_code: currentPass.passCode,
+      upi_reference_id: cleanRef,
+      proof_path: uploadedProofPath,
+    },
+  });
+
+  if (error) {
+    let msg = error.message;
+    try {
+      const ctx = (error as { context?: { json?: () => Promise<{ error?: string }> } }).context;
+      if (ctx?.json) {
+        const body = await ctx.json();
+        if (body?.error) msg = body.error;
+      }
+    } catch {
+      // keep fallback error
+    }
+    throw new Error(msg);
+  }
+
+  if (data?.status === 'PAID') {
+    const paidRecord: RegistrationRecord = { ...currentPass, paymentStatus: 'PAID' };
+    setCurrentPass(paidRecord);
+    triggerPrinterMechanism(paidRecord);
+    showNotification(
+      `PAYMENT SUCCESS: ${data.message || `UTR ${cleanRef} verified.`}`,
+      'success'
+    );
+  } else {
+    showNotification(
+      data?.message || 'UTR submitted. Awaiting bank verification.',
+      'warning'
+    );
+  }
+} catch (err) {
+  showNotification(
+    err instanceof Error ? err.message : 'Could not verify UPI reference.',
+    'error'
+  );
+} finally {
+  setIsVerifyingPayment(false);
+}
+
+    // Paste client-side format check right here:
+    const trimmedRef = upiRefId.trim();
+    const isValidUtrFormat =
+      /^\d{12}$/.test(trimmedRef) && !/^(\d)\1{11}$/.test(trimmedRef);
+
+    if (!isValidUtrFormat) {
+      showNotification(
+        'INVALID UPI UTR: Enter a valid 12-digit UPI transaction reference number.',
+        'error'
+      );
+      return;
+    }
+
+    setIsVerifyingPayment(true);
+    try {
+      const { data, error } = await supabase.functions.invoke('verify-upi-payment', {
+        body: {
+          pass_code: currentPass.passCode,
+          upi_reference_id: trimmedRef,
+        },
+      });
+      
+      if (error) throw error;
+      if (data?.status === 'PAID') {
+        setCurrentPass((prev) => (prev ? { ...prev, paymentStatus: 'PAID' } : prev));
+        triggerPrinterMechanism({ ...currentPass, paymentStatus: 'PAID' });
+        showNotification(
+          `PAYMENT SUCCESS: UPI reference ${trimmedRef} verified and marked PAID.`,
+          'success'
+        );
+      } else {
+        showNotification(
+          data?.message || 'UPI reference submitted for verification.',
+          'warning'
+        );
+      }
+    } catch (err) {
+      showNotification(
+        err instanceof Error ? err.message : 'Could not verify UPI reference.',
+        'error'
+      );
+    } finally {
+      setIsVerifyingPayment(false);
+    }
+  }}
+  className="px-4 py-2 bg-[#00F0FF] text-black font-bold uppercase tracking-wider hover:bg-[#5cf5ff] transition-all disabled:opacity-40"
+>
+  {isVerifyingPayment ? 'CHECKING…' : 'VERIFY & CONFIRM PAID'}
+</button>
         </div>
       </div>
     </div>

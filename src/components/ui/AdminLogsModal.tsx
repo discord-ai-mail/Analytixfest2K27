@@ -20,12 +20,15 @@ interface AccountLogRow {
 interface RegistrationLogRow {
   id: string;
   registration_code: string;
+  created_by: string;
   college_name: string;
   department_name: string;
   registration_type: string;
   status: string;
   created_at: string;
   participants: Array<{
+    id: string;
+    profile_id: string | null;
     full_name: string;
     email: string | null;
     phone: string | null;
@@ -33,10 +36,12 @@ interface RegistrationLogRow {
   }>;
   events: string[];
   payment: {
+    id: string;
     method: string;
     status: string;
     amount: number;
     currency: string;
+    provider_payment_id: string | null;
     paid_at: string | null;
   } | null;
 }
@@ -45,6 +50,7 @@ type LogTab = 'ALL' | 'ACCOUNTS' | 'PAID' | 'REGISTERED' | 'ONSPOT';
 
 export const AdminLogsModal: React.FC<AdminLogsModalProps> = ({ open, onClose }) => {
   const [activeTab, setActiveTab] = useState<LogTab>('ALL');
+  const [searchQuery, setSearchQuery] = useState('');
   const [accounts, setAccounts] = useState<AccountLogRow[]>([]);
   const [registrations, setRegistrations] = useState<RegistrationLogRow[]>([]);
   const [loading, setLoading] = useState(false);
@@ -66,12 +72,15 @@ export const AdminLogsModal: React.FC<AdminLogsModalProps> = ({ open, onClose })
           .select(`
             id,
             registration_code,
+            created_by,
             college_name,
             department_name,
             registration_type,
             status,
             created_at,
             registration_participants(
+              id,
+              profile_id,
               full_name,
               email,
               phone,
@@ -82,10 +91,12 @@ export const AdminLogsModal: React.FC<AdminLogsModalProps> = ({ open, onClose })
               events(title)
             ),
             payments(
+              id,
               method,
               status,
               amount,
               currency,
+              provider_payment_id,
               paid_at
             )
           `)
@@ -108,6 +119,7 @@ export const AdminLogsModal: React.FC<AdminLogsModalProps> = ({ open, onClose })
         return {
           id: r.id,
           registration_code: r.registration_code,
+          created_by: r.created_by,
           college_name: r.college_name,
           department_name: r.department_name,
           registration_type: r.registration_type,
@@ -117,10 +129,12 @@ export const AdminLogsModal: React.FC<AdminLogsModalProps> = ({ open, onClose })
           events: eventTitles,
           payment: payRow
             ? {
+                id: payRow.id,
                 method: payRow.method,
                 status: payRow.status,
                 amount: Number(payRow.amount ?? 0),
                 currency: payRow.currency ?? 'INR',
+                provider_payment_id: payRow.provider_payment_id ?? null,
                 paid_at: payRow.paid_at ?? null,
               }
             : null,
@@ -160,10 +174,52 @@ export const AdminLogsModal: React.FC<AdminLogsModalProps> = ({ open, onClose })
 
   if (!open) return null;
 
+  const accountById = new Map<string, AccountLogRow>(accounts.map((a) => [a.id, a]));
+  const query = searchQuery.trim().toLowerCase();
+
+  const matchesQuery = (parts: Array<string | null | undefined>) => {
+    if (!query) return true;
+    return parts.some((val) => (val ?? '').toLowerCase().includes(query));
+  };
+
+  const filteredAccounts = accounts.filter((acc) =>
+    matchesQuery([acc.id, acc.email, acc.full_name, acc.college_name, acc.department_name])
+  );
+
   const paidRegistrations = registrations.filter((r) => r.payment?.status === 'PAID');
   const onspotRegistrations = registrations.filter(
     (r) => r.payment?.method === 'ON_SPOT' || r.payment?.status === 'PENDING_ONSPOT'
   );
+
+  const visibleRegistrations = (
+    activeTab === 'PAID'
+      ? paidRegistrations
+      : activeTab === 'ONSPOT'
+      ? onspotRegistrations
+      : registrations
+  ).filter((reg) => {
+    const creator = accountById.get(reg.created_by);
+    const participantFields = reg.participants.flatMap((p) => [
+      p.id,
+      p.profile_id,
+      p.full_name,
+      p.email,
+      p.phone,
+    ]);
+    return matchesQuery([
+      reg.id,
+      reg.registration_code,
+      reg.created_by,
+      creator?.email,
+      creator?.full_name,
+      reg.college_name,
+      reg.department_name,
+      reg.events.join(' '),
+      reg.payment?.id,
+      reg.payment?.provider_payment_id,
+      ...participantFields,
+    ]);
+  });
 
   return (
     <div className="fixed inset-0 z-[90] bg-[#050508]/90 backdrop-blur-xl flex items-center justify-center p-4 sm:p-8 font-mono text-xs">
@@ -224,30 +280,51 @@ export const AdminLogsModal: React.FC<AdminLogsModalProps> = ({ open, onClose })
           </div>
         </div>
 
-        {/* Filter Tabs */}
-        <div className="flex flex-wrap gap-2 px-6 py-3 border-b border-white/10 bg-[#050508]/70">
-          {(
-            [
-              { id: 'ALL', label: 'ALL LIVE LOGS' },
-              { id: 'ACCOUNTS', label: `ACCOUNTS CREATED (${accounts.length})` },
-              { id: 'REGISTERED', label: `REGISTERED (${registrations.length})` },
-              { id: 'PAID', label: `PAID (${paidRegistrations.length})` },
-              { id: 'ONSPOT', label: `ON-SPOT PLAN (${onspotRegistrations.length})` },
-            ] as const
-          ).map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className={`px-3 py-1.5 border text-[11px] tracking-wider transition-all ${
-                activeTab === tab.id
-                  ? 'border-[#E71D36] bg-[#E71D36] text-white font-bold'
-                  : 'border-white/15 bg-[#12161F] text-[#8A8D93] hover:text-white'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+        {/* Filter Tabs & UUID / Lookup Search */}
+        <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-3 border-b border-white/10 bg-[#050508]/70">
+          <div className="flex flex-wrap gap-2">
+            {(
+              [
+                { id: 'ALL', label: 'ALL LIVE LOGS' },
+                { id: 'ACCOUNTS', label: `ACCOUNTS CREATED (${accounts.length})` },
+                { id: 'REGISTERED', label: `REGISTERED (${registrations.length})` },
+                { id: 'PAID', label: `PAID (${paidRegistrations.length})` },
+                { id: 'ONSPOT', label: `ON-SPOT PLAN (${onspotRegistrations.length})` },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`px-3 py-1.5 border text-[11px] tracking-wider transition-all ${
+                  activeTab === tab.id
+                    ? 'border-[#E71D36] bg-[#E71D36] text-white font-bold'
+                    : 'border-white/15 bg-[#12161F] text-[#8A8D93] hover:text-white'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-2 flex-1 min-w-[240px] max-w-md">
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search UUID, HK-27 pass, UPI ref, name, email..."
+              className="w-full px-3 py-1.5 bg-[#12161F] border border-white/20 text-[#EBE6DC] focus:border-[#00F0FF] outline-none text-[11px]"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="px-2.5 py-1.5 border border-white/20 text-[#8A8D93] hover:text-white text-[10px]"
+              >
+                CLEAR
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Body */}
@@ -261,12 +338,13 @@ export const AdminLogsModal: React.FC<AdminLogsModalProps> = ({ open, onClose })
           {(activeTab === 'ALL' || activeTab === 'ACCOUNTS') && (
             <section className="space-y-2">
               <div className="text-[#00F0FF] font-bold tracking-widest">
-                01. ACCOUNTS CREATED ({accounts.length})
+                01. ACCOUNTS CREATED ({filteredAccounts.length})
               </div>
               <div className="overflow-x-auto border border-white/10 bg-black/40">
                 <table className="w-full text-left border-collapse text-[11px]">
                   <thead>
                     <tr className="border-b border-white/15 text-[#8A8D93] bg-[#12161F]">
+                      <th className="p-2.5">USER UUID</th>
                       <th className="p-2.5">EMAIL</th>
                       <th className="p-2.5">NAME</th>
                       <th className="p-2.5">COLLEGE / DEPT</th>
@@ -274,15 +352,16 @@ export const AdminLogsModal: React.FC<AdminLogsModalProps> = ({ open, onClose })
                     </tr>
                   </thead>
                   <tbody>
-                    {accounts.length === 0 ? (
+                    {filteredAccounts.length === 0 ? (
                       <tr>
-                        <td colSpan={4} className="p-4 text-center text-[#8A8D93]">
-                          No account profiles found yet.
+                        <td colSpan={5} className="p-4 text-center text-[#8A8D93]">
+                          No matching account profiles found.
                         </td>
                       </tr>
                     ) : (
-                      accounts.map((acc) => (
+                      filteredAccounts.map((acc) => (
                         <tr key={acc.id} className="border-b border-white/5 hover:bg-white/5">
+                          <td className="p-2.5 text-[#8A8D93] font-mono text-[10px]">{acc.id}</td>
                           <td className="p-2.5 text-[#00F0FF]">{acc.email ?? '—'}</td>
                           <td className="p-2.5 text-[#EBE6DC]">{acc.full_name ?? 'Participant Account'}</td>
                           <td className="p-2.5 text-[#8A8D93]">
@@ -303,54 +382,65 @@ export const AdminLogsModal: React.FC<AdminLogsModalProps> = ({ open, onClose })
           {activeTab !== 'ACCOUNTS' && (
             <section className="space-y-2">
               <div className="text-[#E71D36] font-bold tracking-widest">
-                02. REGISTRATIONS, PAID & ON-SPOT QUEUE
+                02. REGISTRATIONS, PAID & ON-SPOT QUEUE ({visibleRegistrations.length})
               </div>
               <div className="overflow-x-auto border border-white/10 bg-black/40">
                 <table className="w-full text-left border-collapse text-[11px]">
                   <thead>
                     <tr className="border-b border-white/15 text-[#8A8D93] bg-[#12161F]">
-                      <th className="p-2.5">PASS CODE</th>
+                      <th className="p-2.5">PASS & UUID MAPPING</th>
                       <th className="p-2.5">PARTICIPANTS</th>
                       <th className="p-2.5">COLLEGE / DEPT</th>
                       <th className="p-2.5">EVENTS</th>
-                      <th className="p-2.5">PAYMENT</th>
+                      <th className="p-2.5">PAYMENT & REF</th>
                       <th className="p-2.5">TIME</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {(activeTab === 'PAID'
-                      ? paidRegistrations
-                      : activeTab === 'ONSPOT'
-                      ? onspotRegistrations
-                      : registrations
-                    ).length === 0 ? (
+                    {visibleRegistrations.length === 0 ? (
                       <tr>
                         <td colSpan={6} className="p-4 text-center text-[#8A8D93]">
                           No matching registrations in this view.
                         </td>
                       </tr>
                     ) : (
-                      (activeTab === 'PAID'
-                        ? paidRegistrations
-                        : activeTab === 'ONSPOT'
-                        ? onspotRegistrations
-                        : registrations
-                      ).map((reg) => {
+                      visibleRegistrations.map((reg) => {
+                        const creator = accountById.get(reg.created_by);
                         const isPaid = reg.payment?.status === 'PAID';
                         const isOnspot =
                           reg.payment?.method === 'ON_SPOT' || reg.payment?.status === 'PENDING_ONSPOT';
 
                         return (
                           <tr key={reg.id} className="border-b border-white/5 hover:bg-white/5 align-top">
-                            <td className="p-2.5 font-bold text-[#00F0FF] whitespace-nowrap">
-                              {reg.registration_code}
+                            <td className="p-2.5 text-[10px] space-y-0.5">
+                              <div className="font-bold text-[#00F0FF] text-xs">
+                                {reg.registration_code}
+                              </div>
+                              <div className="text-[#8A8D93]">
+                                <span className="text-[#EBE6DC]">REG:</span> {reg.id}
+                              </div>
+                              <div className="text-[#8A8D93]">
+                                <span className="text-[#EBE6DC]">BY:</span>{' '}
+                                {creator?.email ?? reg.created_by}
+                              </div>
                             </td>
-                            <td className="p-2.5 text-[#EBE6DC]">
-                              {reg.participants.length > 0
-                                ? reg.participants
-                                    .map((p) => `${p.full_name}${p.email ? ` (${p.email})` : ''}`)
-                                    .join(', ')
-                                : '—'}
+                            <td className="p-2.5 text-[#EBE6DC] space-y-1">
+                              {reg.participants.length > 0 ? (
+                                reg.participants.map((p) => (
+                                  <div key={p.id} className="leading-snug">
+                                    <div>
+                                      {p.full_name}
+                                      {p.email ? ` (${p.email})` : ''}
+                                    </div>
+                                    <div className="text-[10px] text-[#8A8D93]">
+                                      ID: {p.id}
+                                      {p.profile_id ? ` · PROFILE: ${p.profile_id}` : ''}
+                                    </div>
+                                  </div>
+                                ))
+                              ) : (
+                                <span>—</span>
+                              )}
                             </td>
                             <td className="p-2.5 text-[#8A8D93]">
                               {reg.college_name} · {reg.department_name}
@@ -358,9 +448,9 @@ export const AdminLogsModal: React.FC<AdminLogsModalProps> = ({ open, onClose })
                             <td className="p-2.5 text-[#EBE6DC]">
                               {reg.events.length > 0 ? reg.events.join(' | ') : '—'}
                             </td>
-                            <td className="p-2.5 whitespace-nowrap">
+                            <td className="p-2.5 space-y-1">
                               <span
-                                className={`px-2 py-0.5 border text-[10px] font-bold ${
+                                className={`inline-block px-2 py-0.5 border text-[10px] font-bold whitespace-nowrap ${
                                   isPaid
                                     ? 'border-emerald-500/60 text-emerald-400 bg-emerald-950/30'
                                     : isOnspot
@@ -371,6 +461,14 @@ export const AdminLogsModal: React.FC<AdminLogsModalProps> = ({ open, onClose })
                                 {reg.payment?.status ?? 'PENDING'} ({reg.payment?.method ?? '—'}) · ₹
                                 {reg.payment?.amount ?? 0}
                               </span>
+                              <div className="text-[10px] text-[#8A8D93]">
+                                REF: <span className="text-[#EBE6DC]">{reg.payment?.provider_payment_id || '—'}</span>
+                              </div>
+                              {reg.payment?.id && (
+                                <div className="text-[10px] text-[#8A8D93]">
+                                  PAY UUID: {reg.payment.id}
+                                </div>
+                              )}
                             </td>
                             <td className="p-2.5 text-[#8A8D93] whitespace-nowrap">
                               {new Date(reg.created_at).toLocaleString()}
