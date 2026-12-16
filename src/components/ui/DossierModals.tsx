@@ -165,8 +165,7 @@ export const RulebookModal: React.FC<{ open: boolean; onClose: () => void }> = (
            <p>A maximum of 26 participants per department is permitted from each participating college.</p>
      <p>Registration Process: Both solo and team registrations are accepted (subject to individual event team size limits).</p>
     <p> On-spot registration opens at 8:30 AM and closes strictly at 9:15 AM at the Multipurpose Auditorium.</p>
-     <p>Event Participation Limit: A participant may take part in a maximum of two events in total: one Technical event and one NonTechnical event.</p>
-     <p>Exclusivity Rule: Participants registering for Vecnas Paradox (Buildathon – Flagship Event) or Arcade Draft (IPL Auction) are strictly not permitted to participate in any other event.</p>
+     <p>Choose up to one regular Technical and one regular Non-Technical event. Vecnas Paradox and Arcade Draft can each be added to that selection.</p>
     <p> Mandatory Verification Documents: All participants must carry a valid College ID Card along with a Bonafide Certificate (mandatory).</p>
      <p>Online-registered participants must additionally produce their Hawkins ID Pass as proof of registration receipt.</p>
      <p>Dress Code: Boys: Formal attire must be strictly maintained. Girls: Chudithar or Top with Shawl must be worn.</p>

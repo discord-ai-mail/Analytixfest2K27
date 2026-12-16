@@ -1,4 +1,4 @@
-import React, { Suspense, useEffect, useRef, useState, useMemo} from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { useAuth } from './auth/AuthProvider';
 import { supabase } from './lib/supabase';
 import { Canvas } from '@react-three/fiber';
@@ -7,189 +7,54 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
 import {
   ArrowUpRight,
-  Flame,
   Radio,
   Printer,
   Download,
-  AlertCircle,
   Search,
   Scissors,
   QrCode,
+  Globe,
+  Instagram,
+  Mail,
+  Phone,
 } from 'lucide-react';
 import { UpsideDownWorld } from './components/canvas/UpsideDownWorld';
 import { ClassifiedHUD } from './components/ui/ClassifiedHUD';
 import { EventCaseFileModal, RulebookModal } from './components/ui/DossierModals';
-import { SYMPOSIUM_CONFIG, SymposiumEvent } from './data/af2k27Data';
+import { SYMPOSIUM_CONFIG, SymposiumEvent, validateEventSelection } from './data/af2k27Data';
 import { scrollState } from './store/scrollStore';
 import { soundEngine } from './utils/soundEngine';
-import {Globe, Instagram, Mail, Phone } from 'lucide-react';
 import { AdminLogsModal } from './components/ui/AdminLogsModal';
 import { QRCodeSVG } from 'qrcode.react';
-import { TRICHY_COLLEGES } from './data/trichyColleges';
 
-export function RegistrationCollegeFields({
-  onChange,
-}: {
-  onChange: (data: { college: string; degree: string; specialization: string }) => void;
-}) {
-  const [selectedCollege, setSelectedCollege] = useState('');
-  const [customCollege, setCustomCollege] = useState('');
-  const [selectedDegree, setSelectedDegree] = useState('');
-  const [selectedSpec, setSelectedSpec] = useState('');
+function validateFullCollegeName(name: string): string | null {
+  const trimmed = name.trim();
+  if (!trimmed) {
+    return 'Institution / College name is required.';
+  }
+  if (trimmed.length < 15) {
+    return `Enter the full official college name (at least 15 characters; currently ${trimmed.length}). Do not use shortened forms or acronyms.`;
+  }
+  const words = trimmed.split(/\s+/).filter(Boolean);
+  if (words.length < 2) {
+    return 'Enter the complete official college name (at least two words), not a short code.';
+  }
+  if (trimmed === trimmed.toUpperCase() && trimmed.length < 22) {
+    return 'Avoid all-caps abbreviations. Type the full official college name.';
+  }
+  return null;
+}
 
-  const isOtherCollege = selectedCollege === '__OTHER__';
-
-  // Filter degrees based on chosen college
-  const availableDegrees = useMemo(() => {
-    const found = TRICHY_COLLEGES.find((c) => c.name === selectedCollege);
-    return found ? found.degrees : [];
-  }, [selectedCollege]);
-
-  // Filter specializations based on chosen degree
-  const availableSpecs = useMemo(() => {
-    const found = availableDegrees.find((d) => d.degree === selectedDegree);
-    return found ? found.specializations : [];
-  }, [availableDegrees, selectedDegree]);
-
-  const emitChange = (college: string, degree: string, specialization: string) => {
-    onChange({ college, degree, specialization });
-  };
-
-  const handleCollegeChange = (val: string) => {
-    setSelectedCollege(val);
-    setSelectedDegree('');
-    setSelectedSpec('');
-    if (val !== '__OTHER__') {
-      setCustomCollege('');
-      emitChange(val, '', '');
-    } else {
-      emitChange('', '', '');
-    }
-  };
-
-  const handleDegreeChange = (val: string) => {
-    setSelectedDegree(val);
-    const degObj = availableDegrees.find((d) => d.degree === val);
-    const autoSpec = degObj?.specializations.length === 1 ? degObj.specializations[0] : '';
-    setSelectedSpec(autoSpec);
-    emitChange(isOtherCollege ? customCollege : selectedCollege, val, autoSpec);
-  };
-
-  const handleSpecChange = (val: string) => {
-    setSelectedSpec(val);
-    emitChange(isOtherCollege ? customCollege : selectedCollege, selectedDegree, val);
-  };
-
-  return (
-    <div className="space-y-4">
-      {/* 1. College Dropdown */}
-      <div>
-        <label className="block text-sm font-medium mb-1">College / Institution</label>
-        <select
-          required
-          value={selectedCollege}
-          onChange={(e) => handleCollegeChange(e.target.value)}
-          className="w-full rounded-lg border px-3 py-2 bg-transparent"
-        >
-          <option value="" disabled>Select your college</option>
-          {TRICHY_COLLEGES.map((col) => (
-            <option key={col.name} value={col.name}>
-              {col.name}
-            </option>
-          ))}
-          <option value="__OTHER__">Other College (Enter manually)</option>
-        </select>
-      </div>
-
-      {/* Fallback input if "Other College" is picked */}
-      {isOtherCollege && (
-        <div>
-          <label className="block text-sm font-medium mb-1">Enter College Name</label>
-          <input
-            type="text"
-            required
-            placeholder="Full name of your college"
-            value={customCollege}
-            onChange={(e) => {
-              setCustomCollege(e.target.value);
-              emitChange(e.target.value, selectedDegree, selectedSpec);
-            }}
-            className="w-full rounded-lg border px-3 py-2 bg-transparent"
-          />
-        </div>
-      )}
-
-      {/* 2. Degree Dropdown (or text input if Other College) */}
-      <div>
-        <label className="block text-sm font-medium mb-1">Degree</label>
-        {!isOtherCollege ? (
-          <select
-            required
-            disabled={!selectedCollege}
-            value={selectedDegree}
-            onChange={(e) => handleDegreeChange(e.target.value)}
-            className="w-full rounded-lg border px-3 py-2 bg-transparent disabled:opacity-50"
-          >
-            <option value="" disabled>
-              {selectedCollege ? 'Select your degree' : 'Select college first'}
-            </option>
-            {availableDegrees.map((deg) => (
-              <option key={deg.degree} value={deg.degree}>
-                {deg.degree}
-              </option>
-            ))}
-          </select>
-        ) : (
-          <input
-            type="text"
-            required
-            placeholder="e.g., B.Sc, B.Tech, MCA"
-            value={selectedDegree}
-            onChange={(e) => {
-              setSelectedDegree(e.target.value);
-              emitChange(customCollege, e.target.value, selectedSpec);
-            }}
-            className="w-full rounded-lg border px-3 py-2 bg-transparent"
-          />
-        )}
-      </div>
-
-      {/* 3. Specialization Dropdown (or text input if Other College) */}
-      <div>
-        <label className="block text-sm font-medium mb-1">Department / Specialization</label>
-        {!isOtherCollege ? (
-          <select
-            required
-            disabled={!selectedDegree}
-            value={selectedSpec}
-            onChange={(e) => handleSpecChange(e.target.value)}
-            className="w-full rounded-lg border px-3 py-2 bg-transparent disabled:opacity-50"
-          >
-            <option value="" disabled>
-              {selectedDegree ? 'Select specialization' : 'Select degree first'}
-            </option>
-            {availableSpecs.map((spec) => (
-              <option key={spec} value={spec}>
-                {spec}
-              </option>
-            ))}
-          </select>
-        ) : (
-          <input
-            type="text"
-            required
-            placeholder="e.g., Computer Science, Data Science"
-            value={selectedSpec}
-            onChange={(e) => {
-              setSelectedSpec(e.target.value);
-              emitChange(customCollege, selectedDegree, e.target.value);
-            }}
-            className="w-full rounded-lg border px-3 py-2 bg-transparent"
-          />
-        )}
-      </div>
-    </div>
-  );
+function validateStrictEmail(email: string): string | null {
+  const trimmed = email.trim();
+  if (!trimmed) {
+    return 'Email address is required.';
+  }
+  const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+  if (!emailRegex.test(trimmed)) {
+    return 'Enter a valid email address (e.g., participant@gmail.com).';
+  }
+  return null;
 }
 
 function getSocialIcon(href: string) {
@@ -288,6 +153,8 @@ class ThermalPrinterAudio {
 const printerAudio = new ThermalPrinterAudio();
 
 interface RegistrationRecord {
+  registrationId: string;
+  proofSubmitted: boolean;
   passCode: string;
   name: string;
   college: string;
@@ -319,6 +186,68 @@ interface RegistrationEventRule {
   min_team_size: number;
   max_team_size: number;
 }
+function isExclusiveEvent(
+  eventId: string,
+  eventTitle: string,
+  rule?: RegistrationEventRule
+): boolean {
+  const isFlagship = Boolean(
+    rule?.is_flagship || (rule?.category as string) === 'FLAGSHIP'
+  );
+  const isArcadeDraft =
+    /arcade[\s-_]*draft/i.test(eventId) ||
+    /arcade[\s-_]*draft/i.test(eventTitle) ||
+    /arcade[\s-_]*draft/i.test(rule?.title ?? '');
+
+  return isFlagship || isArcadeDraft;
+}
+
+function getEventSelectionError(
+  candidateTitles: string[],
+  rules: RegistrationEventRule[]
+): string | null {
+  if (candidateTitles.length === 0) {
+    return 'SELECTION ERROR: Please select at least one event.';
+  }
+
+  const mapped = candidateTitles.map((title) => {
+    const sympEvent = SYMPOSIUM_CONFIG.events.find((item) => item.title === title);
+    const rule = sympEvent ? rules.find((r) => r.id === sympEvent.id) : undefined;
+    return { title, sympEvent, rule };
+  });
+
+  if (mapped.some((item) => !item.sympEvent || !item.rule)) {
+    return 'EVENT RULES ARE STILL LOADING. Please wait a moment and try again.';
+  }
+
+  const exclusiveItems = mapped.filter((item) =>
+    isExclusiveEvent(item.sympEvent!.id, item.title, item.rule)
+  );
+
+  if (exclusiveItems.length > 0) {
+    if (mapped.length > 1) {
+      return 'RESTRICTION: Flagship or Arcade Draft must be selected alone—no other events can be combined with it.';
+    }
+    return null;
+  }
+
+  const techCount = mapped.filter((item) => item.rule!.category === 'TECHNICAL').length;
+  const nonTechCount = mapped.filter(
+    (item) => item.rule!.category === 'NON-TECHNICAL'
+  ).length;
+
+  if (techCount > 1) {
+    return 'SELECTION LIMIT: You can select at most ONE Technical event.';
+  }
+  if (nonTechCount > 1) {
+    return 'SELECTION LIMIT: You can select at most ONE Non-Technical event.';
+  }
+  if (mapped.length > 2) {
+    return 'SELECTION LIMIT: Select at most one Technical and one Non-Technical event.';
+  }
+
+  return null;
+}
 
 export function App() {
   const [selectedEvent, setSelectedEvent] = useState<SymposiumEvent | null>(null);
@@ -327,7 +256,34 @@ export function App() {
 
   const { user, role, loading: authLoading, roleLoading } = useAuth();
   const [operativeCollege, setOperativeCollege] = useState('');
+  const [collegeTouched, setCollegeTouched] = useState(false);
   const [operativeDepartment, setOperativeDepartment] = useState('');
+  const [departmentTouched, setDepartmentTouched] = useState(false);
+  const departmentLength = operativeDepartment.trim().replace(/\s+/g, ' ').length;
+  const departmentError = departmentLength < 5 || departmentLength > 80
+    ? 'Enter the full department name (5 to 80 characters).' : null;
+  const [feeLoadFailed, setFeeLoadFailed] = useState(false);
+  const [participantFee, setParticipantFee] = useState<number | null>(null);
+  const [feeRequest, setFeeRequest] = useState(0);
+  useEffect(() => {
+    let active = true;
+    setFeeLoadFailed(false);
+    setParticipantFee(null);
+    const loadFee = async () => {
+      const { data, error } = await supabase.from('symposium_settings')
+        .select('registration_fee_per_participant').eq('id', 'AF2K27').maybeSingle();
+      let fee = Number(data?.registration_fee_per_participant);
+      if (error || !Number.isFinite(fee) || fee <= 0) {
+        const fallback = await supabase.rpc('af2k27_registration_fee');
+        fee = fallback.error ? NaN : Number(fallback.data);
+      }
+      if (!active) return;
+      if (Number.isFinite(fee) && fee > 0) setParticipantFee(fee);
+      else setFeeLoadFailed(true);
+    };
+    void loadFee().catch(() => { if (active) setFeeLoadFailed(true); });
+    return () => { active = false; };
+  }, [feeRequest, user?.id]);
   const [paymentMode, setPaymentMode] = useState<'online' | 'onspot'>('online');
   const [selectedEvents, setSelectedEvents] = useState<string[]>([]);
   const [eventRules, setEventRules] = useState<RegistrationEventRule[]>([]);
@@ -335,6 +291,7 @@ export function App() {
   const [eventRosterIds, setEventRosterIds] = useState<Record<string, string[]>>({});
   const [memberName, setMemberName] = useState('');
   const [memberEmail, setMemberEmail] = useState('');
+  const [memberEmailTouched, setMemberEmailTouched] = useState(false);
   const [memberPhone, setMemberPhone] = useState('');
   const [memberYear, setMemberYear] = useState('UG I');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -349,20 +306,29 @@ export function App() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [adminLogsOpen, setAdminLogsOpen] = useState(false);
   const [upiRefId, setUpiRefId] = useState('');
-const [pendingRegistrationId, setPendingRegistrationId] = useState<string | null>(null);
-const [isVerifyingPayment, setIsVerifyingPayment] = useState(false);
-const [proofFile, setProofFile] = useState<File | null>(null);
-const draftTxnRefRef = useRef(`HK-27-${Math.floor(1000 + Math.random() * 9000)}`);
+  const [savingProof, setSavingProof] = useState(false);
+  const [proofFile, setProofFile] = useState<File | null>(null);
+  const uploadedProof = useRef<{ file: File; registrationId: string; path: string } | null>(null);
+  useEffect(() => {
+    setCurrentPass(null);
+    setUpiRefId('');
+    setProofFile(null);
+    uploadedProof.current = null;
+  }, [user?.id]);
 
+  const [notification, setNotification] = useState<{
+    message: string;
+    type: 'error' | 'warning' | 'success';
+  } | null>(null);
 
+  const collegeLiveError = collegeTouched ? validateFullCollegeName(operativeCollege) : null;
+  const collegeCharCount = operativeCollege.trim().length;
+  const memberEmailLiveError =
+    memberEmailTouched && memberEmail.trim().length > 0
+      ? validateStrictEmail(memberEmail)
+      : null;
 
-const [notification, setNotification] = useState<{
-  message: string;
-  type: 'error' | 'warning' | 'success';
-} | null>(null);
-
-
-const handleAuthSuccess = (action: 'signin' | 'signup', userEmail: string) => {
+  const handleAuthSuccess = (action: 'signin' | 'signup', userEmail: string) => {
     if (action === 'signup') {
       showNotification(
         `PARTICIPANT ACCOUNT CREATED SUCCESSFULLY (${userEmail}).`,
@@ -376,82 +342,68 @@ const handleAuthSuccess = (action: 'signin' | 'signup', userEmail: string) => {
     }
   };
 
+  const SBI_UPI_ID = 'kevinlazarus03@oksbi';
+  const PAYEE_NAME = 'ANALYTIXFEST 2K27';
 
-const SBI_UPI_ID = 'kevinlazarus03@oksbi'; 
-const PAYEE_NAME = 'ANALYTIXFEST 2K27';
-
-const estimatedParticipants = new Set(
-  selectedEvents.flatMap((title) => {
-    const event = SYMPOSIUM_CONFIG.events.find((item) => item.title === title);
+  const [draftRef] = useState(() => crypto.randomUUID());
+  const txnRef = currentPass?.paymentStatus === 'PENDING' ? currentPass.passCode : draftRef;
+  const rosterCount = new Set(selectedEvents.flatMap(title => {
+    const event = SYMPOSIUM_CONFIG.events.find(item => item.title === title);
     return eventRosterIds[event?.id ?? ''] ?? [];
-  })
-).size;
+  })).size;
+  const quotedAmount = participantFee === null ? null : rosterCount * participantFee;
+  const qrAmount = currentPass?.paymentStatus === 'PENDING' ? currentPass.amount : quotedAmount;
 
-const estimatedAmount = estimatedParticipants * 250;
-const txnRef = currentPass?.passCode || draftTxnRefRef.current;
+  const upiPaymentUri = `upi://pay?pa=${encodeURIComponent(SBI_UPI_ID)}&pn=${encodeURIComponent(
+    PAYEE_NAME
+  )}&am=${qrAmount}&cu=INR&tr=${encodeURIComponent(txnRef)}&tn=${encodeURIComponent(
+    `ANALYTIXFEST 2K27 ${txnRef}`
+  )}`;
 
-const upiPaymentUri = `upi://pay?pa=${encodeURIComponent(SBI_UPI_ID)}&pn=${encodeURIComponent(
-  PAYEE_NAME
-)}&am=${estimatedAmount}&cu=INR&tr=${encodeURIComponent(txnRef)}&tn=${encodeURIComponent(
-  `ANALYTIXFEST 2K27 ${txnRef}`
-)}`;
+  const pendingId = currentPass?.paymentMode === 'online' && currentPass.paymentStatus === 'PENDING'
+    ? currentPass.registrationId : null;
 
-useEffect(() => {
-  if (!pendingRegistrationId) return;
-
-  const channel = supabase
-    .channel(`payment-live-${pendingRegistrationId}`)
-    .on(
-      'postgres_changes',
-      {
-        event: 'UPDATE',
-        schema: 'public',
-        table: 'payments',
-        filter: `registration_id=eq.${pendingRegistrationId}`,
-      },
-      (payload) => {
-        const updated = payload.new as {
-          status?: RegistrationRecord['paymentStatus'];
-          provider_payment_id?: string | null;
-        };
-
-        // Paste / replace here:
-        if (updated.status === 'PAID') {
-          setCurrentPass((prev) => {
-            if (!prev) return prev;
-            const paidRecord: RegistrationRecord = { ...prev, paymentStatus: 'PAID' };
-            triggerPrinterMechanism(paidRecord);
-            return paidRecord;
-          });
-          showNotification(
-            `PAYMENT SUCCESS: Verified via UPI (REF: ${updated.provider_payment_id || upiRefId}). Printing pass...`,
-            'success'
-          );
-        }
+  const watchedRegistrationId = currentPass?.registrationId;
+  useEffect(() => {
+    if (!watchedRegistrationId) return;
+    let active = true;
+    const refresh = async () => {
+      const { data } = await supabase.from('payments').select('status')
+        .eq('registration_id', watchedRegistrationId).maybeSingle();
+      if (active && data?.status) {
+        setCurrentPass(prev => prev?.registrationId === watchedRegistrationId && prev.paymentStatus !== data.status
+          ? { ...prev, paymentStatus: data.status } : prev);
       }
-    )
-    .subscribe();
+    };
+    void refresh();
+    const timer = window.setInterval(refresh, 15000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [watchedRegistrationId]);
 
-  return () => {
-    void supabase.removeChannel(channel);
+  useEffect(() => {
+    if (currentPass?.paymentMode === 'online' && currentPass.paymentStatus === 'PAID') {
+      triggerPrinterMechanism(currentPass);
+      showNotification('Payment confirmed. Your event pass is ready.', 'success');
+    }
+  }, [currentPass]);
+
+  const showNotification = (
+    message: string,
+    type: 'error' | 'warning' | 'success' = 'error'
+  ) => {
+    setNotification({ message, type });
   };
-}, [pendingRegistrationId, upiRefId]);
-const showNotification = (
-  message: string,
-  type: 'error' | 'warning' | 'success' = 'error'
-) => {
-  setNotification({ message, type });
-};
 
-useEffect(() => {
-  if (!notification) return;
+  useEffect(() => {
+    if (!notification) return;
 
-  const timer = window.setTimeout(() => {
-    setNotification(null);
-  }, 5000);
+    const timer = window.setTimeout(() => {
+      setNotification(null);
+    }, 5000);
 
-  return () => window.clearTimeout(timer);
-}, [notification]);
+    return () => window.clearTimeout(timer);
+  }, [notification]);
+
   const [backgroundMusicOn, setBackgroundMusicOn] = useState(false);
   const [backgroundMuted, setBackgroundMuted] = useState(false);
 
@@ -461,7 +413,6 @@ useEffect(() => {
 
   const printerChassisRef = useRef<HTMLDivElement>(null);
   const receiptPaperRef = useRef<HTMLDivElement>(null);
-
 
   useEffect(() => {
     const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -547,7 +498,7 @@ useEffect(() => {
         setBackgroundMusicOn(true);
       }
     } catch (error) {
-      console.error("Background music could not start:", error);
+      console.error('Background music could not start:', error);
     }
   };
 
@@ -567,85 +518,83 @@ useEffect(() => {
 
   const handleSelectRegisterForEvent = (eventTitle: string) => {
     const event = SYMPOSIUM_CONFIG.events.find(item => item.title === eventTitle);
-    if (event && !selectedEvents.includes(eventTitle)) handleEventToggle(event.title, event.id, event.category);
+    if (event && !selectedEvents.includes(eventTitle)) handleEventToggle(event.title, event.id);
     handleJumpToSection('scene-06');
   };
 
   const getEventRule = (eventId: string) => eventRules.find(rule => rule.id === eventId);
 
-  const handleEventToggle = (eventTitle: string, eventId: string, eventCategory: 'TECHNICAL' | 'NON-TECHNICAL') => {
-    setErrorMessage(null);
-    const rule = getEventRule(eventId);
-    if (!rule) {
-      showNotification('EVENT RULES ARE STILL LOADING. Please wait a moment and try again.');
-      return;
-    }
-    if (selectedEvents.includes(eventTitle)) {
-      setSelectedEvents(selectedEvents.filter(title => title !== eventTitle));
-      setEventRosterIds(current => {
-        const next = { ...current };
-        delete next[eventId];
-        return next;
-      });
-      return;
-    }
+ const handleEventToggle = (eventTitle: string, eventId: string) => {
+  setErrorMessage(null);
+  const rule = getEventRule(eventId);
+  if (!rule) {
+    showNotification('EVENT RULES ARE STILL LOADING. Please wait a moment and try again.');
+    return;
+  }
 
-    const selectedRules = selectedEvents
-      .map(title => SYMPOSIUM_CONFIG.events.find(item => item.title === title))
-      .filter((item): item is SymposiumEvent => Boolean(item))
-      .map(item => getEventRule(item.id))
-      .filter((item): item is RegistrationEventRule => Boolean(item));
+  if (selectedEvents.includes(eventTitle)) {
+    setSelectedEvents(selectedEvents.filter((title) => title !== eventTitle));
+    setEventRosterIds((current) => {
+      const next = { ...current };
+      delete next[eventId];
+      return next;
+    });
+    return;
+  }
 
-    const hasFlagship = selectedRules.some(item => item.is_flagship);
-    if (hasFlagship || (rule.is_flagship && selectedEvents.length > 0)) {
-      showNotification('RESTRICTION: The flagship event must be selected on its own.');
-      return;
-    }
-    if (rule.is_flagship) {
-      setSelectedEvents([eventTitle]);
-      setEventRosterIds({ [eventId]: [] });
-      return;
-    }
-    const techCount = selectedRules.filter(item => !item.is_flagship && item.category === 'TECHNICAL').length;
-    const nonTechCount = selectedRules.filter(item => !item.is_flagship && item.category === 'NON-TECHNICAL').length;
-    if (eventCategory === 'TECHNICAL' && techCount >= 1) {
-      showNotification('SELECTION LIMIT: Select only one Technical event.');
-      return;
-    }
-    if (eventCategory === 'NON-TECHNICAL' && nonTechCount >= 1) {
-      showNotification('SELECTION LIMIT: Select only one Non-Technical event.');
-      return;
-    }
-    if (selectedEvents.length >= 2) {
-      showNotification('SELECTION LIMIT: Choose one Technical and one Non-Technical event, or one Flagship.');
-      return;
-    }
-    setSelectedEvents([...selectedEvents, eventTitle]);
-    setEventRosterIds(current => ({ ...current, [eventId]: [] }));
-  };
+  const nextSelection = [...selectedEvents, eventTitle];
+  const selectionError = getEventSelectionError(nextSelection, eventRules);
+  if (selectionError) {
+    showNotification(selectionError, 'warning');
+    return;
+  }
 
+  setSelectedEvents(nextSelection);
+  setEventRosterIds((current) => ({ ...current, [eventId]: [] }));
+};
   const handleAddParticipant = () => {
     setErrorMessage(null);
-    const name = memberName.trim();
+    const name = memberName.trim().replace(/\s+/g, ' ');
     const email = memberEmail.trim().toLowerCase();
-    if (!name || !email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      showNotification('PARTICIPANT ERROR: Enter a full name and valid email address.');
+
+    if (name.length < 2 || name.length > 100 || !/^\p{L}[\p{L}\p{M} .\u2019'-]*$/u.test(name) ||
+        (name.match(/\p{L}/gu) ?? []).length < 2) {
+      showNotification('PARTICIPANT ERROR: Enter your full name using letters, spaces, initials, apostrophes or hyphens.');
       return;
     }
+
+    const phone = memberPhone.trim().replace(/[ ()-]/g, '');
+    if (!/^\+?[0-9]{10,15}$/.test(phone)) {
+      showNotification('Enter a phone number containing 10 to 15 digits, optionally starting with +.');
+      return;
+    }
+    if (participants.some(person => person.phone.replace(/\D/g, '') === phone.replace(/\D/g, ''))) {
+      showNotification('Each participant needs a different phone number.');
+      return;
+    }
+    const emailError = validateStrictEmail(email);
+    if (emailError) {
+      setMemberEmailTouched(true);
+      showNotification(`PARTICIPANT EMAIL ERROR: ${emailError}`);
+      return;
+    }
+
     if (participants.some(person => person.email.toLowerCase() === email)) {
       showNotification('DUPLICATE EMAIL: Add each person once, then assign that person to multiple event rosters using the checkboxes.');
       return;
     }
+
     const person: ParticipantDraft = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       full_name: name,
       email,
-      phone: memberPhone.trim(),
+      phone,
       academic_year: memberYear,
     };
     setParticipants(current => [...current, person]);
     setMemberName('');
     setMemberEmail('');
+    setMemberEmailTouched(false);
     setMemberPhone('');
   };
 
@@ -670,7 +619,7 @@ useEffect(() => {
     setLookupMessage(null);
     const cleanId = referralIdInput.trim().toUpperCase();
     if (!cleanId) return;
-    
+
     if (!user) {
       setLookupMessage(
         'SIGN IN REQUIRED: Sign in with the account used for this registration.'
@@ -700,11 +649,13 @@ useEffect(() => {
         payments(
           method,
           status,
+          metadata,
           amount,
           currency
         )
       `)
       .eq('registration_code', cleanId)
+      .eq('created_by', user.id)
       .maybeSingle();
 
     if (error) {
@@ -730,19 +681,22 @@ useEffect(() => {
 
     const eventRows = (data.event_entries ?? []) as Array<{
       event_id: string;
-      events: { title: string }[] | null;
+      events: { title: string } | { title: string }[] | null;
     }>;
 
     const payment = (data.payments ?? [])[0] as
       | {
           method: string;
           status: RegistrationRecord['paymentStatus'];
+          metadata?: { proof_screenshot_path?: string };
           amount: number;
           currency: string;
         }
       | undefined;
 
     const record: RegistrationRecord = {
+      registrationId: data.id,
+      proofSubmitted: Boolean(payment?.metadata?.proof_screenshot_path),
       passCode: data.registration_code,
       name: people[0]?.full_name ?? 'Registered Participant',
       college: data.college_name,
@@ -752,9 +706,8 @@ useEffect(() => {
       regType: data.registration_type === 'TEAM' ? 'team' : 'individual',
       paymentMode: payment?.method === 'ON_SPOT' ? 'onspot' : 'online',
       paymentStatus: payment?.status ?? 'PENDING',
-      
       selectedEvents: eventRows.map(
-        row => row.events?.[0]?.title ?? row.event_id
+        row => (Array.isArray(row.events) ? row.events[0]?.title : row.events?.title) ?? row.event_id
       ),
       registeredAt: data.created_at,
       participantCount: people.length,
@@ -762,8 +715,10 @@ useEffect(() => {
     };
 
     setCurrentPass(record);
-    
-    triggerPrinterMechanism(record);
+    setPaperEjected(false);
+    if (record.paymentMode === 'onspot') triggerPrinterMechanism(record);
+    setUpiRefId('');
+    setProofFile(null);
 
     setLookupMessage(
       `REGISTRATION FOUND: ${record.passCode} — ${record.participantCount} participant(s).`
@@ -774,94 +729,88 @@ useEffect(() => {
 
   const handleGeneratePass = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (pendingId || isSubmitting) return;
     setErrorMessage(null);
     setNotification(null);
 
- if (authLoading || roleLoading) {
-  showNotification(
-    'AUTHENTICATION CHECK IN PROGRESS. Please wait a moment.',
-    'warning'
-  );
-  return;
-}
-   if (!user || role !== 'PARTICIPANT') {
-  showNotification(
-    'SIGN-IN REQUIRED: Sign in with a Participant account before submitting a registration.',
-    'error'
-  );
+    if (authLoading || roleLoading) {
+      showNotification(
+        'AUTHENTICATION CHECK IN PROGRESS. Please wait a moment.',
+        'warning'
+      );
+      return;
+    }
+    if (!user || role !== 'PARTICIPANT') {
+      showNotification(
+        'SIGN-IN REQUIRED: Sign in with a Participant account before submitting a registration.',
+        'error'
+      );
+      return;
+    }
+
+    // Validate full college name (minimum 15 chars, no acronyms/shortened versions)
+    const collegeError = validateFullCollegeName(operativeCollege);
+    if (collegeError) {
+      setCollegeTouched(true);
+      showNotification(`COLLEGE NAME ERROR: ${collegeError}`, 'error');
+      return;
+    }
+
+    if (departmentError) {
+      setDepartmentTouched(true);
+      showNotification(
+        departmentError,
+        'error'
+      );
+      return;
+    }
+
+    if (selectedEvents.length === 0) {
+      showNotification(
+        'SELECTION ERROR: Please select at least one event.',
+        'error'
+      );
+      return;
+    }
+    const eventComboError = getEventSelectionError(selectedEvents, eventRules);
+if (eventComboError) {
+  showNotification(eventComboError, 'error');
   return;
 }
 
-if (!operativeCollege.trim() || !operativeDepartment.trim()) {
-  showNotification(
-    'TEAM DETAILS REQUIRED: College and department are mandatory.',
-    'error'
-  );
-  return;
-}
+    if (participants.length === 0) {
+      showNotification(
+        'PARTICIPANT ERROR: Add the participants before assigning event rosters.',
+        'error'
+      );
+      return;
+    }
 
-if (selectedEvents.length === 0) {
-  showNotification(
-    'SELECTION ERROR: Please select at least one event.',
-    'error'
-  );
-  return;
-}
-
-if (participants.length === 0) {
-  showNotification(
-    'PARTICIPANT ERROR: Add the participants before assigning event rosters.',
-    'error'
-  );
-  return;
-}
-
+    // Re-validate every participant email before submitting
+    for (const person of participants) {
+      const pEmailErr = validateStrictEmail(person.email);
+      if (pEmailErr) {
+        showNotification(
+          `INVALID EMAIL FOR ${person.full_name}: ${pEmailErr}`,
+          'error'
+        );
+        return;
+      }
+    }
 
     const selectedEventObjects = selectedEvents
       .map(title => SYMPOSIUM_CONFIG.events.find(item => item.title === title))
       .filter((item): item is SymposiumEvent => Boolean(item));
-    
-const selectedRules = selectedEventObjects
-  .map(item => getEventRule(item.id))
-  .filter((item): item is RegistrationEventRule => Boolean(item));
 
-const hasFlagship = selectedRules.some(rule => rule.is_flagship);
+    const selectedRules = selectedEventObjects
+      .map(item => getEventRule(item.id))
+      .filter((item): item is RegistrationEventRule => Boolean(item));
 
-const technicalCount = selectedRules.filter(
-  rule => !rule.is_flagship && rule.category === 'TECHNICAL'
-).length;
-
-const nonTechnicalCount = selectedRules.filter(
-  rule => !rule.is_flagship && rule.category === 'NON-TECHNICAL'
-).length;
-
-const validEventCombination =
-  // Every selected event must exist in both the frontend catalogue and Supabase.
-  selectedEventObjects.length === selectedEvents.length &&
-  selectedRules.length === selectedEventObjects.length &&
-  (
-    // Flagship must be selected alone.
-    (hasFlagship && selectedRules.length === 1) ||
-
-    // Otherwise, allow one Technical, one Non-Technical, or one of each.
-    (
-      !hasFlagship &&
-      selectedRules.length >= 1 &&
-      selectedRules.length <= 2 &&
-      technicalCount <= 1 &&
-      nonTechnicalCount <= 1 &&
-      technicalCount + nonTechnicalCount === selectedRules.length
-    )
-  );
-
-if (!validEventCombination) {
-  showNotification(
-    'EVENT RULE ERROR: Choose one Flagship event alone, or select one Technical event, one Non-Technical event, or one of each.',
-    'error'
-  );
-  return;
-}
-
+    const selectionError = validateEventSelection(selectedEventObjects.map(event => event.id));
+    if (selectionError || selectedRules.length !== selectedEvents.length) {
+      showNotification(selectionError ?? 'Event rules unavailable. Refresh before registering.');
+      return;
+    }
 
     let payloadEvents: Array<{
       event_id: string;
@@ -880,8 +829,8 @@ if (!validEventCombination) {
         return {
           event_id: event.id,
           participants: roster.map(person => ({
-            full_name: person.full_name,
-            email: person.email,
+            full_name: person.full_name.trim().replace(/\s+/g, ' '),
+            email: person.email.trim().toLowerCase(),
             phone: person.phone || null,
             academic_year: person.academic_year,
           })),
@@ -903,17 +852,24 @@ if (!validEventCombination) {
       return;
     }
 
+    const cleanCollege = operativeCollege.trim().replace(/\s+/g, ' ');
+    const cleanDepartment = operativeDepartment.trim().replace(/\s+/g, ' ');
+
     const registrationPayload = {
-      college_name: operativeCollege.trim(),
-      department_name: operativeDepartment.trim(),
+      college_name: cleanCollege,
+      department_name: cleanDepartment,
       payment_method: paymentMode,
       events: payloadEvents,
     };
 
     setIsSubmitting(true);
     try {
+      if (paymentMode === 'online' && !quotedAmount) throw new Error('The payment amount is unavailable. Refresh and try again.');
+      const evidence = paymentMode === 'online'
+        ? { proof_path: await uploadPaymentProof('draft'), utr: upiRefId, quoted_amount: quotedAmount }
+        : {};
       const { data, error } = await supabase.functions.invoke('submit-registration', {
-        body: { registration: registrationPayload },
+        body: { registration: { ...registrationPayload, ...evidence } },
       });
       if (error) {
         let message = error.message || 'Registration submission failed.';
@@ -926,7 +882,7 @@ if (!validEventCombination) {
         } catch { /* keep the original function error */ }
         throw new Error(message);
       }
-     if (data?.error) throw new Error(data.error);
+      if (data?.error) throw new Error(data.error);
       const saved = data?.registration;
       if (!saved?.registration_code) {
         throw new Error('The server did not return a registration code. No pass was printed.');
@@ -934,6 +890,8 @@ if (!validEventCombination) {
 
       const primary = Array.from(uniquePeople.values())[0];
       const record: RegistrationRecord = {
+        registrationId: saved.registration_id,
+        proofSubmitted: paymentMode === 'online',
         passCode: saved.registration_code,
         name: primary.full_name,
         college: saved.college_name,
@@ -950,10 +908,11 @@ if (!validEventCombination) {
       };
 
       setCurrentPass(record);
-      if (saved?.registration_id) {
-        setPendingRegistrationId(String(saved.registration_id));
-      }
-    if (saved.payment_status === 'PAID' || paymentMode === 'onspot') {
+      setProofFile(null);
+      setUpiRefId('');
+      uploadedProof.current = null;
+      setPaperEjected(false);
+      if (paymentMode === 'onspot') {
         triggerPrinterMechanism(record);
         showNotification(
           `REGISTRATION SAVED: ${record.passCode}. Payment status: ${record.paymentStatus}.`,
@@ -961,16 +920,69 @@ if (!validEventCombination) {
         );
       } else {
         showNotification(
-          `REGISTRATION SAVED (${record.passCode}). Complete UPI payment & verify UTR reference to print your pass.`,
+          `REGISTRATION SAVED (${record.passCode}). Your events and payment proof are saved. Payment is pending manual review.`,
           'warning'
         );
       }
+    } catch (err) {
       showNotification(
-        `REGISTRATION SAVED: ${record.passCode}. Payment status: ${record.paymentStatus}.`,
-        'success'
+        err instanceof Error ? err.message : 'Registration failed. Please try again.',
+        'error'
       );
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const uploadPaymentProof = async (scope: string) => {
+    if (!user || !/^\d{12}$/.test(upiRefId) || !proofFile) {
+      throw new Error('Enter the 12-digit UTR and attach the payment screenshot.');
+    }
+    const extension = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' }[proofFile.type];
+    if (!extension || !proofFile.size || proofFile.size > 5 * 1024 * 1024) {
+      throw new Error('Choose a PNG, JPEG or WebP screenshot up to 5 MB.');
+    }
+    const cached = uploadedProof.current;
+    if (cached?.registrationId === scope && cached.file === proofFile) return cached.path;
+    const path = `${user.id}/${scope}/${crypto.randomUUID()}.${extension}`;
+    const { error } = await supabase.storage.from('manual-payment-proofs').upload(path, proofFile);
+    if (error) throw new Error(error.message);
+    uploadedProof.current = { file: proofFile, registrationId: scope, path };
+    return path;
+  };
+
+  const paymentFields = (
+    <div className="space-y-3">
+      <div className="inline-block bg-white p-3"><QRCodeSVG value={upiPaymentUri} size={128} /></div>
+      <p>INR {qrAmount} / {PAYEE_NAME} / {SBI_UPI_ID}</p>
+      <label className="block">12-digit UTR
+        <input required inputMode="numeric" pattern="[0-9]{12}" maxLength={12} value={upiRefId}
+          onChange={e => setUpiRefId(e.target.value.trim())} className="block bg-black border p-2" />
+      </label>
+      <label className="block">Payment screenshot showing the UTR (PNG, JPEG or WebP, up to 5 MB)
+        <input required type="file" accept="image/png,image/jpeg,image/webp" className="block"
+          onChange={e => setProofFile(e.target.files?.[0] ?? null)} />
+      </label>
+    </div>
+  );
+
+  const submitProof = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!user || !pendingId || savingProof) return;
+    setSavingProof(true);
+    try {
+      const path = await uploadPaymentProof(pendingId);
+      const { error } = await supabase.rpc('submit_manual_payment_proof', {
+        p_registration_id: pendingId, p_utr: upiRefId, p_path: path,
+      });
+      if (error) throw error;
+      setCurrentPass(prev => prev?.registrationId === pendingId ? { ...prev, proofSubmitted: true } : prev);
+      showNotification('Payment proof saved. Your entry is pending manual verification.', 'success');
+    } catch (error) {
+      showNotification(error && typeof error === 'object' && 'message' in error
+        ? String(error.message) : 'Could not save payment proof. Check your entry and retry.');
+    } finally {
+      setSavingProof(false);
     }
   };
 
@@ -1057,64 +1069,64 @@ if (!validEventCombination) {
           type="button"
           onClick={handleBackgroundMusicToggle}
           className="px-3 py-2 border border-[#E71D36]/60 text-[#EBE6DC] font-mono text-[10px] tracking-widest hover:bg-[#E71D36] transition-colors"
-          aria-label={backgroundMusicOn ? "Pause background music" : "Play background music"}
+          aria-label={backgroundMusicOn ? 'Pause background music' : 'Play background music'}
         >
-          {backgroundMusicOn ? "Ⅱ PAUSE" : "▶ PLAY"}
+          {backgroundMusicOn ? 'Ⅱ PAUSE' : '▶ PLAY'}
         </button>
         <button
           type="button"
           onClick={handleBackgroundMute}
           className="px-2 py-2 border border-white/20 text-[#EBE6DC] font-mono text-[10px] tracking-widest hover:border-[#00F0FF] transition-colors"
-          aria-label={backgroundMuted ? "Unmute background music" : "Mute background music"}
+          aria-label={backgroundMuted ? 'Unmute background music' : 'Mute background music'}
         >
-          {backgroundMuted ? "UNMUTE" : "MUTE"}
+          {backgroundMuted ? 'UNMUTE' : 'MUTE'}
         </button>
       </div>
       {notification && (
-  <div className="fixed top-6 right-6 z-[9999] w-[calc(100%-2rem)] max-w-md">
-    <div
-      className={`border-2 bg-[#070910]/95 backdrop-blur-xl p-5 shadow-2xl ${
-        notification.type === 'error'
-          ? 'border-[#E71D36] shadow-[0_0_25px_rgba(231,29,54,0.35)]'
-          : notification.type === 'warning'
-          ? 'border-amber-400 shadow-[0_0_25px_rgba(251,191,36,0.25)]'
-          : 'border-[#00F0FF] shadow-[0_0_25px_rgba(0,240,255,0.25)]'
-      }`}
-    >
-      <div className="flex items-start gap-3">
-        <div className="text-xl font-bold">
-          {notification.type === 'error'
-            ? '✕'
-            : notification.type === 'warning'
-            ? '⚠'
-            : '✓'}
-        </div>
+        <div className="fixed top-6 right-6 z-[9999] w-[calc(100%-2rem)] max-w-md">
+          <div
+            className={`border-2 bg-[#070910]/95 backdrop-blur-xl p-5 shadow-2xl ${
+              notification.type === 'error'
+                ? 'border-[#E71D36] shadow-[0_0_25px_rgba(231,29,54,0.35)]'
+                : notification.type === 'warning'
+                ? 'border-amber-400 shadow-[0_0_25px_rgba(251,191,36,0.25)]'
+                : 'border-[#00F0FF] shadow-[0_0_25px_rgba(0,240,255,0.25)]'
+            }`}
+          >
+            <div className="flex items-start gap-3">
+              <div className="text-xl font-bold">
+                {notification.type === 'error'
+                  ? '✕'
+                  : notification.type === 'warning'
+                  ? '⚠'
+                  : '✓'}
+              </div>
 
-        <div className="flex-1">
-          <div className="font-mono text-xs font-bold tracking-widest mb-2 text-[#00F0FF]">
-            {notification.type === 'error'
-              ? 'ACCESS DENIED'
-              : notification.type === 'warning'
-              ? 'SYSTEM WARNING'
-              : 'CLEARANCE CONFIRMED'}
+              <div className="flex-1">
+                <div className="font-mono text-xs font-bold tracking-widest mb-2 text-[#00F0FF]">
+                  {notification.type === 'error'
+                    ? 'ACCESS DENIED'
+                    : notification.type === 'warning'
+                    ? 'SYSTEM WARNING'
+                    : 'CLEARANCE CONFIRMED'}
+                </div>
+
+                <p className="font-mono text-xs text-[#EBE6DC]">
+                  {notification.message}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setNotification(null)}
+                className="text-[#8A8D93] hover:text-white text-lg"
+              >
+                ×
+              </button>
+            </div>
           </div>
-
-          <p className="font-mono text-xs text-[#EBE6DC]">
-            {notification.message}
-          </p>
         </div>
-
-        <button
-          type="button"
-          onClick={() => setNotification(null)}
-          className="text-[#8A8D93] hover:text-white text-lg"
-        >
-          ×
-        </button>
-      </div>
-    </div>
-  </div>
-)}
+      )}
       <style>{`
         @media print {
           @page {
@@ -1173,77 +1185,79 @@ if (!validEventCombination) {
       />
 
       <div className="fixed inset-0 z-0">
-       <Canvas
-  camera={{
-    position: [0, 1.5, 11],
-    fov: 50,
-    near: 0.1,
-    far: 300
-  }}
-  dpr={[0.8, 1.25]}
-  gl={{
-    antialias: false,
-    powerPreference: 'high-performance',
-    stencil: false,
-    depth: true,
-    alpha: true
-  }}
->
-  <Suspense fallback={null}>
-    <UpsideDownWorld />
-  </Suspense>
-</Canvas>
+        <Canvas
+          camera={{
+            position: [0, 1.5, 11],
+            fov: 50,
+            near: 0.1,
+            far: 300,
+          }}
+          dpr={[0.8, 1.25]}
+          gl={{
+            antialias: false,
+            powerPreference: 'high-performance',
+            stencil: false,
+            depth: true,
+            alpha: true,
+          }}
+        >
+          <Suspense fallback={null}>
+            <UpsideDownWorld />
+          </Suspense>
+        </Canvas>
       </div>
-<ClassifiedHUD
-  onOpenRulebook={() => setRulebookOpen(true)}
-  onJumpToSection={handleJumpToSection}
-  onAuthSuccess={handleAuthSuccess}
-  onOpenAdminLogs={() => setAdminLogsOpen(true)}
-/>
+
+      <ClassifiedHUD
+        onOpenRulebook={() => setRulebookOpen(true)}
+        onJumpToSection={handleJumpToSection}
+        onAuthSuccess={handleAuthSuccess}
+        onOpenAdminLogs={() => setAdminLogsOpen(true)}
+      />
+
       <main className="relative z-10">
         <section
           id="scene-01"
           className="min-h-screen flex flex-col justify-between px-6 sm:px-14 pt-28 pb-20"
         >
           <div className="max-w-7xl mx-auto w-full my-auto">
-            <center><div className="inline-flex items-center gap-2 px-3 py-1 border border-[#E71D36]/60 bg-[#050508]/75 backdrop-blur-md font-mono text-[11px] tracking-[0.28em] text-[#E71D36] mb-6">
-              <Radio className="w-3.5 h-3.5 animate-ping" />
-            <span>{SYMPOSIUM_CONFIG.code} STATE-LEVEL SYMPOSIUM </span>
-           </div></center>
-           
+            <center>
+              <div className="inline-flex items-center gap-2 px-3 py-1 border border-[#E71D36]/60 bg-[#050508]/75 backdrop-blur-md font-mono text-[11px] tracking-[0.28em] text-[#E71D36] mb-6">
+                <Radio className="w-3.5 h-3.5 animate-ping" />
+                <span>{SYMPOSIUM_CONFIG.code} STATE-LEVEL SYMPOSIUM </span>
+              </div>
+            </center>
 
-           <div>
-           
-<div>
-  <h1 className="stranger-title text-5xl sm:text-6xl lg:text-6xl font-black leading-[0.92] tracking-tight neon-flicker text-center">
-    IDEAS FROM THE OTHER SIDE
-  </h1>
+            <div>
+              <div>
+                <h1 className="stranger-title text-5xl sm:text-6xl lg:text-6xl font-black leading-[0.92] tracking-tight neon-flicker text-center">
+                  IDEAS FROM THE OTHER SIDE
+                </h1>
 
-  <p className="max-w-xl mx-auto mt-6 font-sans text-base sm:text-xl text-[#EBE6DC]/90 leading-relaxed bg-[#050508]/65 backdrop-blur-sm p-4 border-l-2 border-[#E71D36] text-center whitespace-pre-line">
-  {SYMPOSIUM_CONFIG.heroSubtext}
-</p>
-    
+                <p className="max-w-xl mx-auto mt-6 font-sans text-base sm:text-xl text-[#EBE6DC]/90 leading-relaxed bg-[#050508]/65 backdrop-blur-sm p-4 border-l-2 border-[#E71D36] text-center whitespace-pre-line">
+                  {SYMPOSIUM_CONFIG.heroSubtext}
+                </p>
 
-  <div className="mt-8 flex justify-center items-center">
-    <button
-      onClick={() => handleJumpToSection('scene-06')}
-      onMouseEnter={() => soundEngine.playHoverPulse()}
-      className="px-5 sm:px-7 py-4 bg-[#E71D36] hover:bg-[#ff223d] text-white font-mono text-xs sm:text-sm font-bold tracking-[0.25em] uppercase shadow-neon flex items-center gap-3 transition-all duration-300"
-    >
-      <span>OBTAIN LAB CLEARANCE PASS</span>
-      <ArrowUpRight className="w-4 h-4" />
-    </button>
-  </div>
-</div>
+                <div className="mt-8 flex justify-center items-center">
+                  <button
+                    onClick={() => handleJumpToSection('scene-06')}
+                    onMouseEnter={() => soundEngine.playHoverPulse()}
+                    className="px-5 sm:px-7 py-4 bg-[#E71D36] hover:bg-[#ff223d] text-white font-mono text-xs sm:text-sm font-bold tracking-[0.25em] uppercase shadow-neon flex items-center gap-3 transition-all duration-300"
+                  >
+                    <span>OBTAIN LAB CLEARANCE PASS</span>
+                    <ArrowUpRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
 
-<center>
-              <button
-                onClick={() => handleJumpToSection('scene-04')}
-                onMouseEnter={() => soundEngine.playHoverPulse()}
-                className="px-6 py-4 border border-white/25 bg-[#050508]/80 hover:border-[#00F0FF] text-[#EBE6DC] font-mono text-xs sm:text-sm tracking-[0.2em] uppercase transition-all"
-              >
-                EXPLORE CASE FILES (09)
-              </button></center>
+              <center>
+                <button
+                  onClick={() => handleJumpToSection('scene-04')}
+                  onMouseEnter={() => soundEngine.playHoverPulse()}
+                  className="px-6 py-4 border border-white/25 bg-[#050508]/80 hover:border-[#00F0FF] text-[#EBE6DC] font-mono text-xs sm:text-sm tracking-[0.2em] uppercase transition-all"
+                >
+                  EXPLORE CASE FILES (09)
+                </button>
+              </center>
             </div>
           </div>
 
@@ -1264,9 +1278,7 @@ if (!validEventCombination) {
         >
           <div className="max-w-6xl mx-auto w-full grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
             <div className="lg:col-span-7 space-y-6 bg-[#050508]/80 border border-white/15 p-8 sm:p-12 backdrop-blur-xl shadow-2xl">
-              <div className="font-mono text-xs tracking-[0.25em] text-[#00F0FF]">
-            
-              </div>
+              <div className="font-mono text-xs tracking-[0.25em] text-[#00F0FF]" />
 
               <h2 className="stranger-title-solid text-3xl sm:text-6xl font-black leading-none">
                 {SYMPOSIUM_CONFIG.manifesto.headline}
@@ -1447,7 +1459,7 @@ if (!validEventCombination) {
           <div className="max-w-7xl mx-auto w-full">
             <div className="max-w-xl bg-[#050508]/85 border border-[#E71D36]/50 p-6 sm:p-8 backdrop-blur-md">
               <span className="font-mono text-xs tracking-[0.3em] text-[#00F0FF]">
-               HAWKINS NIGHT BICYCLE PATROL
+                HAWKINS NIGHT BICYCLE PATROL
               </span>
               <h2 className="stranger-title-solid text-3xl sm:text-5xl font-black mt-2">
                 THE CHRONO TIMELINE.
@@ -1497,15 +1509,11 @@ if (!validEventCombination) {
             className="max-w-6xl mx-auto w-full grid grid-cols-1 lg:grid-cols-12 gap-10 items-start"
           >
             <div className="lg:col-span-7 bg-[#070910]/90 border-2 border-[#E71D36] p-8 sm:p-10 backdrop-blur-xl shadow-neon">
-              <div className="flex items-center gap-2 font-mono text-xs tracking-[0.25em] text-[#E71D36]">
-             
-              
-              </div>
+              <div className="flex items-center gap-2 font-mono text-xs tracking-[0.25em] text-[#E71D36]" />
 
               <h2 className="stranger-title-solid text-3xl sm:text-5xl font-black mt-2">
                 SECURITY CLEARANCE PASS.
               </h2>
-              
 
               <div className="mt-5 p-3.5 bg-black/60 border border-[#00F0FF]/40 font-mono text-xs space-y-2">
                 <div className="text-[#00F0FF] font-bold flex items-center gap-2">
@@ -1533,34 +1541,62 @@ if (!validEventCombination) {
                 )}
               </div>
 
-              
-
               <form onSubmit={handleGeneratePass} className="mt-6 space-y-5 font-mono text-xs">
-                
-                {/* {!user ? (
-                  <div className="p-3 border border-[#E71D36]/60 bg-[#E71D36]/10 text-[#ff9aa6]">
-                    SIGN IN WITH A PARTICIPANT ACCOUNT USING THE AUTH PANEL BEFORE REGISTERING.
-                  </div>
-                ) : (
-                  <div className="p-3 border border-[#00F0FF]/40 bg-black/40 text-[#00F0FF]">
-                    AUTHENTICATED: {user.email} · ROLE: {role ?? (roleLoading ? 'VERIFYING…' : 'NOT ASSIGNED')}
-                  </div>
-                )} */}
-
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-[#8A8D93] mb-1">INSTITUTION / COLLEGE *</label>
-                    <input type="text" required value={operativeCollege}
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="block text-[#8A8D93]">FULL INSTITUTION / COLLEGE *</label>
+                      <span
+                        className={`text-[10px] ${
+                          collegeCharCount >= 15 ? 'text-emerald-400' : 'text-amber-400'
+                        }`}
+                      >
+                        {collegeCharCount}/15 MIN
+                      </span>
+                    </div>
+                    <input
+                      type="text"
+                      required
+                      minLength={15}
+                      maxLength={120}
+                      value={operativeCollege}
+                      onBlur={() => setCollegeTouched(true)}
                       onChange={e => setOperativeCollege(e.target.value)}
-                      placeholder="e.g. Bishop Heber College"
-                      className="w-full px-3.5 py-3 bg-[#12161F] border border-white/20 text-[#EBE6DC] focus:border-[#E71D36] focus:outline-none" />
+                      placeholder="e.g. St. Joseph's College (Autonomous), Trichy"
+                      className={`w-full px-3.5 py-3 bg-[#12161F] border text-[#EBE6DC] focus:outline-none ${
+                        collegeLiveError
+                          ? 'border-[#E71D36] focus:border-[#E71D36]'
+                          : 'border-white/20 focus:border-[#E71D36]'
+                      }`}
+                    />
+                    {collegeLiveError ? (
+                      <p className="mt-1 text-[10px] text-[#ff8090] leading-tight">
+                        {collegeLiveError}
+                      </p>
+                    ) : (
+                      <p className="mt-1 text-[10px] text-[#8A8D93] leading-tight">
+                        Enter complete official name (no short forms like SJC, JMC, NIT).
+                      </p>
+                    )}
                   </div>
                   <div>
-                    <label className="block text-[#8A8D93] mb-1">DEPARTMENT *</label>
-                    <input type="text" required value={operativeDepartment}
+                    <label className="block text-[#8A8D93] mb-1">DEPARTMENT / SPECIALIZATION *</label>
+                    <input
+                      type="text"
+                      required
+                      minLength={5}
+                      onBlur={() => setDepartmentTouched(true)}
+                      aria-describedby="department-hint"
+                      aria-invalid={departmentTouched && Boolean(departmentError)}
+                      maxLength={80}
+                      value={operativeDepartment}
                       onChange={e => setOperativeDepartment(e.target.value)}
-                      placeholder="e.g. Data Science"
-                      className="w-full px-3.5 py-3 bg-[#12161F] border border-white/20 text-[#EBE6DC] focus:border-[#E71D36] focus:outline-none" />
+                      placeholder="e.g. Data Science / Computer Science"
+                      className="w-full px-3.5 py-3 bg-[#12161F] border border-white/20 text-[#EBE6DC] focus:border-[#E71D36] focus:outline-none"
+                    />
+                    <p id="department-hint" className={departmentTouched && departmentError ? 'text-[#ff8090]' : 'text-[#8A8D93]'}>
+                      {departmentTouched && departmentError ? departmentError : 'Full department name (5 to 80 characters).'}
+                    </p>
                   </div>
                 </div>
 
@@ -1573,20 +1609,55 @@ if (!validEventCombination) {
                     <span className="text-[#00F0FF]">{participants.length} ADDED</span>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <input value={memberName} onChange={e => setMemberName(e.target.value)} placeholder="FULL NAME *"
-                      className="px-3 py-2.5 bg-[#12161F] border border-white/20 text-[#EBE6DC] focus:border-[#00F0FF] outline-none" />
-                    <input type="email" value={memberEmail} onChange={e => setMemberEmail(e.target.value)} placeholder="EMAIL ADDRESS *"
-                      className="px-3 py-2.5 bg-[#12161F] border border-white/20 text-[#EBE6DC] focus:border-[#00F0FF] outline-none" />
-                    <input value={memberPhone} onChange={e => setMemberPhone(e.target.value)} placeholder="PHONE"
-                      className="px-3 py-2.5 bg-[#12161F] border border-white/20 text-[#EBE6DC] focus:border-[#00F0FF] outline-none" />
-                    <select value={memberYear} onChange={e => setMemberYear(e.target.value)}
-                      className="px-3 py-2.5 bg-[#12161F] border border-white/20 text-[#EBE6DC] focus:border-[#00F0FF] outline-none">
-                      <option value="UG I">UG I</option><option value="UG II">UG II</option><option value="UG III">UG III</option>
-                      <option value="UG IV">UG IV</option><option value="PG I">PG I</option><option value="PG II">PG II</option>
+                    <input
+                      maxLength={100} autoComplete="name" value={memberName}
+                      onChange={e => setMemberName(e.target.value)}
+                      placeholder="FULL NAME *"
+                      className="px-3 py-2.5 bg-[#12161F] border border-white/20 text-[#EBE6DC] focus:border-[#00F0FF] outline-none"
+                    />
+                    <div>
+                      <input
+                        type="email"
+                        value={memberEmail}
+                        onBlur={() => setMemberEmailTouched(true)}
+                        onChange={e => setMemberEmail(e.target.value)}
+                        placeholder="EMAIL ADDRESS *"
+                        className={`w-full px-3 py-2.5 bg-[#12161F] border text-[#EBE6DC] outline-none ${
+                          memberEmailLiveError
+                            ? 'border-[#E71D36] focus:border-[#E71D36]'
+                            : 'border-white/20 focus:border-[#00F0FF]'
+                        }`}
+                      />
+                      {memberEmailLiveError && (
+                        <p className="mt-1 text-[10px] text-[#ff8090] leading-tight">
+                          {memberEmailLiveError}
+                        </p>
+                      )}
+                    </div>
+                    <input
+                      value={memberPhone}
+                      onChange={e => setMemberPhone(e.target.value)}
+                      type="tel" autoComplete="tel" placeholder="PHONE * (10 to 15 digits)"
+                      className="px-3 py-2.5 bg-[#12161F] border border-white/20 text-[#EBE6DC] focus:border-[#00F0FF] outline-none"
+                    />
+                    <select
+                      value={memberYear}
+                      onChange={e => setMemberYear(e.target.value)}
+                      className="px-3 py-2.5 bg-[#12161F] border border-white/20 text-[#EBE6DC] focus:border-[#00F0FF] outline-none"
+                    >
+                      <option value="UG I">UG I</option>
+                      <option value="UG II">UG II</option>
+                      <option value="UG III">UG III</option>
+                      <option value="UG IV">UG IV</option>
+                      <option value="PG I">PG I</option>
+                      <option value="PG II">PG II</option>
                     </select>
                   </div>
-                  <button type="button" onClick={handleAddParticipant}
-                    className="px-4 py-2 border border-[#00F0FF]/70 text-[#00F0FF] hover:bg-[#00F0FF]/10 font-bold tracking-wider">
+                  <button
+                    type="button"
+                    onClick={handleAddParticipant}
+                    className="px-4 py-2 border border-[#00F0FF]/70 text-[#00F0FF] hover:bg-[#00F0FF]/10 font-bold tracking-wider"
+                  >
                     + ADD PARTICIPANT
                   </button>
                   {participants.length > 0 && (
@@ -1611,11 +1682,15 @@ if (!validEventCombination) {
                       const rule = getEventRule(ev.id);
                       const isSelected = selectedEvents.includes(ev.title);
                       return (
-                        <button key={ev.id} type="button" disabled={!rule}
-                          onClick={() => handleEventToggle(ev.title, ev.id, ev.category)}
+                        <button
+                          key={ev.id}
+                          type="button"
+                          disabled={!rule}
+                          onClick={() => handleEventToggle(ev.title, ev.id)}
                           className={`p-2.5 text-left border transition-all flex items-center justify-between disabled:opacity-40 ${
                             isSelected ? 'bg-[#E71D36]/30 border-[#E71D36] text-white font-bold' : 'bg-[#12161F] border-white/10 text-[#8A8D93] hover:border-[#00F0FF]'
-                          }`}>
+                          }`}
+                        >
                           <span className="truncate">{ev.title}{rule?.is_flagship ? ' · FLAGSHIP' : ''}</span>
                           <span className="text-[10px] uppercase px-1.5 py-0.5 bg-black/60 border border-white/10 text-[#00F0FF]">{ev.category}</span>
                         </button>
@@ -1641,7 +1716,10 @@ if (!validEventCombination) {
                           {participants.map(person => (
                             <label key={person.id} className="flex items-center gap-2 p-2 bg-[#12161F] border border-white/10 cursor-pointer">
                               <input type="checkbox" checked={rosterIds.includes(person.id)} onChange={() => handleRosterToggle(event.id, person.id)} />
-                              <span className="min-w-0"><span className="block text-[#EBE6DC]">{person.full_name}</span><span className="block text-[9px] text-[#8A8D93] truncate">{person.email}</span></span>
+                              <span className="min-w-0">
+                                <span className="block text-[#EBE6DC]">{person.full_name}</span>
+                                <span className="block text-[9px] text-[#8A8D93] truncate">{person.email}</span>
+                              </span>
                             </label>
                           ))}
                         </div>
@@ -1653,8 +1731,11 @@ if (!validEventCombination) {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-[#8A8D93] mb-1">PAYMENT METHOD *</label>
-                    <select value={paymentMode} onChange={e => setPaymentMode(e.target.value as 'online' | 'onspot')}
-                      className="w-full px-3.5 py-3 bg-[#12161F] border border-white/20 text-[#EBE6DC] focus:border-[#E71D36] focus:outline-none">
+                    <select
+                      value={paymentMode}
+                      onChange={e => setPaymentMode(e.target.value as 'online' | 'onspot')}
+                      className="w-full px-3.5 py-3 bg-[#12161F] border border-white/20 text-[#EBE6DC] focus:border-[#E71D36] focus:outline-none"
+                    >
                       <option value="online">Online Payment — Awaiting Verification</option>
                       <option value="onspot">On-Spot Payment — Pay at Desk</option>
                     </select>
@@ -1662,200 +1743,59 @@ if (!validEventCombination) {
                   <div className="p-3 border border-[#00F0FF]/30 bg-black/50 flex flex-col justify-center">
                     <span className="text-[10px] text-[#8A8D93]">UNIQUE PARTICIPANTS * ESTIMATED FEE</span>
                     <span className="text-lg text-[#00F0FF] font-bold">
-                      {new Set(selectedEvents.flatMap(title => {
-                        const event = SYMPOSIUM_CONFIG.events.find(item => item.title === title);
-                        return eventRosterIds[event?.id ?? ''] ?? [];
-                      })).size} × ₹250 = ₹{new Set(selectedEvents.flatMap(title => {
-                        const event = SYMPOSIUM_CONFIG.events.find(item => item.title === title);
-                        return eventRosterIds[event?.id ?? ''] ?? [];
-                      })).size * 250}
+                      {participantFee === null ? (feeLoadFailed ? 'Fee unavailable' : 'Loading fee...') : `${rosterCount} x INR ${participantFee} = INR ${quotedAmount}`}
                     </span>
+                    {feeLoadFailed && (
+                      <button type="button" className="text-left text-[#00F0FF] underline"
+                        onClick={() => setFeeRequest(count => count + 1)}>Retry fee lookup</button>
+                    )}
                     <span className="text-[9px] text-[#8A8D93]">Shared members are charged only once. Online payments remain PENDING until verified.</span>
                   </div>
                 </div>
-                {paymentMode === 'online' && estimatedAmount > 0 && (
-  <div className="sm:col-span-2 p-4 border border-[#00F0FF]/50 bg-black/60 space-y-3">
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <span className="text-[#00F0FF] font-bold tracking-wider">
-       <center>SCAN & PAY</center>
-      </span>
-      <span className="text-[#EBE6DC] font-bold">AMOUNT: ₹{estimatedAmount}</span>
-    </div>
 
-    <div className="flex flex-col sm:flex-row items-center gap-4">
-      <div className="p-2.5 bg-white rounded shrink-0">
-        <QRCodeSVG value={upiPaymentUri} size={128} />
-      </div>
-
-      <div className="flex-1 w-full space-y-2">
-       <div className="text-[10px] text-[#8A8D93]">
-  PAYEE: <span className="text-[#EBE6DC]">{PAYEE_NAME}</span> · REF CODE:{' '}
-  <span className="text-[#00F0FF]">{txnRef}</span>
-</div>
-
-        <label className="block text-[10px] text-[#8A8D93]">
-          ENTER UPI UTR - TRANSACTION REFERENCE AFTER PAYING
-        </label>
-        <div className="flex gap-2">
-          <input
-            type="text"
-            value={upiRefId}
-            onChange={(e) => setUpiRefId(e.target.value.trim())}
-            placeholder="e.g. 634819204512"
-            className="flex-1 px-3 py-2 bg-[#12161F] border border-white/20 text-[#EBE6DC] focus:border-[#00F0FF] outline-none"
-          />
-          <label className="block text-[10px] text-[#8A8D93]">
-  PAYMENT SCREENSHOT PROOF (OPTIONAL BACKUP IF BANK SYNC IS DELAYED)
-</label>
-<input
-  type="file"
-  accept="image/*"
-  onChange={(e) => setProofFile(e.target.files?.[0] ?? null)}
-  className="w-full text-[10px] text-[#EBE6DC] file:mr-3 file:py-1.5 file:px-3 file:border file:border-[#00F0FF]/50 file:bg-[#12161F] file:text-[#00F0FF] file:font-mono"
-/>
-       <button
-  type="button"
-  disabled={isVerifyingPayment || !upiRefId}
-  onClick={async () => {
-   if (!currentPass) {
-  showNotification(
-    'Submit the registration form first to generate your pass code, then verify your UPI reference.',
-    'warning'
-  );
-  return;
-}
-
-const cleanRef = upiRefId.trim().toUpperCase();
-if (cleanRef.length < 8) {
-  showNotification('Enter a valid UPI Transaction Reference / UTR ID.', 'error');
-  return;
-}
-
-setIsVerifyingPayment(true);
-try {
-  let uploadedProofPath: string | null = null;
-  if (proofFile && user) {
-    const ext = proofFile.name.split('.').pop() || 'png';
-    const filePath = `${user.id}/${currentPass.passCode}-${Date.now()}.${ext}`;
-    const { error: uploadErr } = await supabase.storage
-      .from('payment-proofs')
-      .upload(filePath, proofFile, { upsert: false });
-    if (!uploadErr) uploadedProofPath = filePath;
-  }
-
-  const { data, error } = await supabase.functions.invoke('verify-upi-payment', {
-    body: {
-      pass_code: currentPass.passCode,
-      upi_reference_id: cleanRef,
-      proof_path: uploadedProofPath,
-    },
-  });
-
-  if (error) {
-    let msg = error.message;
-    try {
-      const ctx = (error as { context?: { json?: () => Promise<{ error?: string }> } }).context;
-      if (ctx?.json) {
-        const body = await ctx.json();
-        if (body?.error) msg = body.error;
-      }
-    } catch {
-      // keep fallback error
-    }
-    throw new Error(msg);
-  }
-
-  if (data?.status === 'PAID') {
-    const paidRecord: RegistrationRecord = { ...currentPass, paymentStatus: 'PAID' };
-    setCurrentPass(paidRecord);
-    triggerPrinterMechanism(paidRecord);
-    showNotification(
-      `PAYMENT SUCCESS: ${data.message || `UTR ${cleanRef} verified.`}`,
-      'success'
-    );
-  } else {
-    showNotification(
-      data?.message || 'UTR submitted. Awaiting bank verification.',
-      'warning'
-    );
-  }
-} catch (err) {
-  showNotification(
-    err instanceof Error ? err.message : 'Could not verify UPI reference.',
-    'error'
-  );
-} finally {
-  setIsVerifyingPayment(false);
-}
-
-    // Paste client-side format check right here:
-    const trimmedRef = upiRefId.trim();
-    const isValidUtrFormat =
-      /^\d{12}$/.test(trimmedRef) && !/^(\d)\1{11}$/.test(trimmedRef);
-
-    if (!isValidUtrFormat) {
-      showNotification(
-        'INVALID UPI UTR: Enter a valid 12-digit UPI transaction reference number.',
-        'error'
-      );
-      return;
-    }
-
-    setIsVerifyingPayment(true);
-    try {
-      const { data, error } = await supabase.functions.invoke('verify-upi-payment', {
-        body: {
-          pass_code: currentPass.passCode,
-          upi_reference_id: trimmedRef,
-        },
-      });
-      
-      if (error) throw error;
-      if (data?.status === 'PAID') {
-        setCurrentPass((prev) => (prev ? { ...prev, paymentStatus: 'PAID' } : prev));
-        triggerPrinterMechanism({ ...currentPass, paymentStatus: 'PAID' });
-        showNotification(
-          `PAYMENT SUCCESS: UPI reference ${trimmedRef} verified and marked PAID.`,
-          'success'
-        );
-      } else {
-        showNotification(
-          data?.message || 'UPI reference submitted for verification.',
-          'warning'
-        );
-      }
-    } catch (err) {
-      showNotification(
-        err instanceof Error ? err.message : 'Could not verify UPI reference.',
-        'error'
-      );
-    } finally {
-      setIsVerifyingPayment(false);
-    }
-  }}
-  className="px-4 py-2 bg-[#00F0FF] text-black font-bold uppercase tracking-wider hover:bg-[#5cf5ff] transition-all disabled:opacity-40"
->
-  {isVerifyingPayment ? 'CHECKING…' : 'VERIFY & CONFIRM PAID'}
-</button>
-        </div>
-      </div>
-    </div>
-  </div>
-)}
-
-
+                {paymentMode === 'online' && !pendingId && (
+                  quotedAmount ? paymentFields : <p>{feeLoadFailed
+                    ? 'Could not load the registration fee. Use Retry fee lookup before paying.'
+                    : 'Choose the event roster and wait for the fee before paying.'}</p>
+                )}
                 <div className="pt-3 flex flex-wrap items-center gap-4">
-                  <button type="submit" disabled={isPrinting || isSubmitting || authLoading || roleLoading}
-                    className="px-7 py-4 bg-[#E71D36] hover:bg-[#ff223d] text-white font-bold tracking-[0.2em] uppercase shadow-neon flex items-center gap-2 transition-all disabled:opacity-50">
-                    <Printer className="w-4 h-4" /><span>{isSubmitting ? 'SAVING REGISTRATION…' : 'SUBMIT & PRINT THERMAL PASS'}</span>
+                  <button
+                    type="submit"
+                    disabled={Boolean(pendingId) || (paymentMode === 'online' && !quotedAmount) || isPrinting || isSubmitting || authLoading || roleLoading}
+                    className="px-7 py-4 bg-[#E71D36] hover:bg-[#ff223d] text-white font-bold tracking-[0.2em] uppercase shadow-neon flex items-center gap-2 transition-all disabled:opacity-50"
+                  >
+                    <Printer className="w-4 h-4" />
+                    <span>{isSubmitting ? 'SAVING REGISTRATION…' : (paymentMode === 'online' ? 'SUBMIT ENTRY AND PAYMENT PROOF' : 'SUBMIT & PRINT THERMAL PASS')}</span>
                   </button>
-                  <button type="button" onClick={() => setRulebookOpen(true)}
-                    className="px-5 py-4 border border-white/20 hover:border-[#00F0FF] text-[#EBE6DC] tracking-widest uppercase">VIEW RULEBOOK</button>
+                  <button
+                    type="button"
+                    onClick={() => setRulebookOpen(true)}
+                    className="px-5 py-4 border border-white/20 hover:border-[#00F0FF] text-[#EBE6DC] tracking-widest uppercase"
+                  >
+                    VIEW RULEBOOK
+                  </button>
                 </div>
               </form>
             </div>
 
             <div id="print-wrapper" className="lg:col-span-5 perspective-[1200px]">
+              {pendingId && currentPass && (
+                <section aria-live="polite" className="mb-4 space-y-3 border border-amber-400/50 p-5 bg-black/70">
+                  <h3 className="text-amber-300">Entry held / {currentPass.passCode}</h3>
+                  <p>{currentPass.selectedEvents.join(' / ')}</p>
+                  {currentPass.proofSubmitted ? (
+                    <p>Payment pending manual verification. We saved your event entry and payment proof. You can leave now and check back with this code. Your pass will be available here after confirmation. Please pay only once.</p>
+                  ) : (
+                    <form onSubmit={submitProof} key={pendingId} className="space-y-3">
+                      <p>Your entry is saved. Keep your code to return later. If you have already paid, submit your existing payment details.</p>
+                      {paymentFields}
+                      <button disabled={savingProof} className="bg-[#00F0FF] text-black px-4 py-2">
+                        {savingProof ? 'Saving proof...' : 'Submit payment proof'}
+                      </button>
+                    </form>
+                  )}
+                </section>
+              )}
               <div
                 ref={printerChassisRef}
                 className="relative bg-gradient-to-b from-[#1c2230] to-[#0b0e14] border-2 border-[#00F0FF] p-6 shadow-2xl rounded-t-lg transition-transform"
@@ -1881,7 +1821,7 @@ try {
                 </div>
 
                 <div className="min-h-[380px] flex flex-col justify-start items-center overflow-visible pt-1">
-                  {paperEjected && currentPass ? (
+                  {paperEjected && currentPass && (currentPass.paymentMode === 'onspot' || currentPass.paymentStatus === 'PAID') ? (
                     <div
                       id="single-page-badge-print"
                       ref={receiptPaperRef}
@@ -2031,8 +1971,8 @@ try {
                   01. HAWKINS SECTOR VENUE
                 </div>
                 <div className="text-[#EBE6DC] font-bold">{SYMPOSIUM_CONFIG.deptName}</div>
-<div className="text-[#8A8D93] text-xs">{SYMPOSIUM_CONFIG.collegeName}</div>
-            
+                <div className="text-[#8A8D93] text-xs">{SYMPOSIUM_CONFIG.collegeName}</div>
+
                 <p className="text-[#8A8D93] leading-relaxed">
                   {SYMPOSIUM_CONFIG.venueName}
                   <br />
@@ -2046,60 +1986,60 @@ try {
                   02. LAB DIRECTORS (FACULTY)
                 </div>
                 {SYMPOSIUM_CONFIG.contacts.facultyConveners.map((fac, i) => (
-                    <div key={i} className="pt-1">
-                      <div className="text-[#EBE6DC] font-bold">{fac.name}</div>
-                      <div className="text-[#8A8D93] text-[11px]">{fac.role}</div>
-                      {fac.secondaryRole && (
-                        <div className="text-[#8A8D93] text-[11px]">{fac.secondaryRole}</div>
-                      )}
-                      <div className="text-[#8A8D93] text-[11px]">{fac.dept}</div>
-                    </div>
-                  ))}
-                                  
+                  <div key={i} className="pt-1">
+                    <div className="text-[#EBE6DC] font-bold">{fac.name}</div>
+                    <div className="text-[#8A8D93] text-[11px]">{fac.role}</div>
+                    {fac.secondaryRole && (
+                      <div className="text-[#8A8D93] text-[11px]">{fac.secondaryRole}</div>
+                    )}
+                    <div className="text-[#8A8D93] text-[11px]">{fac.dept}</div>
+                  </div>
+                ))}
               </div>
 
-           <div className="space-y-2">
-  <div className="text-[#E71D36] font-bold tracking-widest">
-    03. FIELD COMMANDERS (STUDENTS)
-  </div>
+              <div className="space-y-2">
+                <div className="text-[#E71D36] font-bold tracking-widest">
+                  03. FIELD COMMANDERS (STUDENTS)
+                </div>
 
-  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2">
-    {SYMPOSIUM_CONFIG.contacts.studentSecretaries.map((st, i) => (
-      <div key={i} className="pt-1 min-w-0">
-        <div className="text-[#EBE6DC] font-bold truncate">{st.name}</div>
-        <div className="text-[#8A8D93] text-[11px] leading-tight">{st.role}</div>
-        <a
-          href={`tel:${st.phone}`}
-          className="text-[#00F0FF] hover:underline block text-[11px] mt-0.5"
-        >
-          {st.phone}
-        </a>
-      </div>
-    ))}
-  </div>
-</div>
-<div className="space-y-2">
-  <div className="text-[#E71D36] font-bold tracking-widest">
-    04. RADIO FREQUENCIES
-  </div>
-  <div className="flex flex-col gap-2 pt-1">
-    {SYMPOSIUM_CONFIG.contacts.socials.map((soc, i) => (
-      <a
-        key={i}
-        href={soc.href}
-        target={soc.href.startsWith('http') ? '_blank' : undefined}
-        rel={soc.href.startsWith('http') ? 'noreferrer' : undefined}
-        className="text-[#EBE6DC] hover:text-[#E71D36] flex items-center justify-between gap-2 border-b border-white/10 pb-1.5"
-      >
-        <span className="flex items-center gap-2 min-w-0">
-          {getSocialIcon(soc.href)}
-          <span className="truncate">{soc.label}</span>
-        </span>
-        <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
-      </a>
-    ))}
-  </div>
-</div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2">
+                  {SYMPOSIUM_CONFIG.contacts.studentSecretaries.map((st, i) => (
+                    <div key={i} className="pt-1 min-w-0">
+                      <div className="text-[#EBE6DC] font-bold truncate">{st.name}</div>
+                      <div className="text-[#8A8D93] text-[11px] leading-tight">{st.role}</div>
+                      <a
+                        href={`tel:${st.phone}`}
+                        className="text-[#00F0FF] hover:underline block text-[11px] mt-0.5"
+                      >
+                        {st.phone}
+                      </a>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <div className="text-[#E71D36] font-bold tracking-widest">
+                  04. RADIO FREQUENCIES
+                </div>
+                <div className="flex flex-col gap-2 pt-1">
+                  {SYMPOSIUM_CONFIG.contacts.socials.map((soc, i) => (
+                    <a
+                      key={i}
+                      href={soc.href}
+                      target={soc.href.startsWith('http') ? '_blank' : undefined}
+                      rel={soc.href.startsWith('http') ? 'noreferrer' : undefined}
+                      className="text-[#EBE6DC] hover:text-[#E71D36] flex items-center justify-between gap-2 border-b border-white/10 pb-1.5"
+                    >
+                      <span className="flex items-center gap-2 min-w-0">
+                        {getSocialIcon(soc.href)}
+                        <span className="truncate">{soc.label}</span>
+                      </span>
+                      <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
+                    </a>
+                  ))}
+                </div>
+              </div>
             </div>
 
             <div className="mt-8 pt-6 border-t border-white/10 flex flex-wrap items-center justify-between gap-4 font-mono text-[11px] text-[#8A8D93]">
@@ -2121,7 +2061,7 @@ try {
         onSelectRegister={handleSelectRegisterForEvent}
       />
       <RulebookModal open={rulebookOpen} onClose={() => setRulebookOpen(false)} />
-        {role === 'ADMIN' && (
+      {role === 'ADMIN' && (
         <AdminLogsModal
           open={adminLogsOpen}
           onClose={() => setAdminLogsOpen(false)}

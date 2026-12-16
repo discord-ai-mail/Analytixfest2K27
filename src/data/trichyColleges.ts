@@ -11,7 +11,14 @@ export interface CollegeOption {
   degrees: DegreeOption[];
 }
 
-export const TRICHY_COLLEGES: CollegeOption[] = [
+export interface TrichyCollegesDataset {
+  city: string;
+  state: string;
+  excluded_institutions: string[];
+  colleges: CollegeOption[];
+}
+
+export const TRICHY_COLLEGES_DATA: TrichyCollegesDataset = 
 {
   "city": "Tiruchirappalli (Trichy)",
   "state": "Tamil Nadu",
@@ -1007,5 +1014,4 @@ export const TRICHY_COLLEGES: CollegeOption[] = [
       ]
     }
   ]
-}
- ];
+};

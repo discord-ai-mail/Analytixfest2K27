@@ -43,31 +43,53 @@ interface RegistrationLogRow {
     currency: string;
     provider_payment_id: string | null;
     paid_at: string | null;
+    proofPath: string | null;
+    proofBucket: string;
+    submittedAt: string | null;
   } | null;
 }
 
-type LogTab = 'ALL' | 'ACCOUNTS' | 'PAID' | 'REGISTERED' | 'ONSPOT';
+async function allPages<T>(page: (start: number, end: number) =>
+  PromiseLike<{ data: T[] | null; error: { message: string } | null }>) {
+  const rows: T[] = [];
+  for (let start = 0; ; start += 100) {
+    const { data, error } = await page(start, start + 99);
+    if (error) throw new Error(error.message);
+    rows.push(...(data ?? []));
+    if (!data || data.length < 100) return rows;
+  }
+}
+
+type LogTab = 'ALL' | 'ACCOUNTS' | 'PAID' | 'REGISTERED' | 'ONSPOT' | 'PENDING';
 
 export const AdminLogsModal: React.FC<AdminLogsModalProps> = ({ open, onClose }) => {
   const [activeTab, setActiveTab] = useState<LogTab>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
+  const [reviews, setReviews] = useState<Array<{
+    id: number; target_id: string; actor_id: string | null; created_at: string;
+    details: { from: string; to: string };
+  }>>([]);
   const [accounts, setAccounts] = useState<AccountLogRow[]>([]);
   const [registrations, setRegistrations] = useState<RegistrationLogRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = useState<string>('');
 
+  const [busyPayment, setBusyPayment] = useState<string | null>(null);
+  const [preview, setPreview] = useState<{ id: string; url: string } | null>(null);
+  useEffect(() => { if (!open) setPreview(null); }, [open]);
+
   const fetchLiveLogs = useCallback(async () => {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const [profilesRes, regsRes] = await Promise.all([
-        supabase
+      const [profilesRes, regsRes, reviewRows] = await Promise.all([
+        allPages((start, end) => supabase
           .from('profiles')
           .select('id,email,full_name,college_name,department_name,academic_year,created_at')
           .order('created_at', { ascending: false })
-          .limit(100),
-        supabase
+          .order('id').range(start, end)),
+        allPages((start, end) => supabase
           .from('registrations')
           .select(`
             id,
@@ -88,7 +110,8 @@ export const AdminLogsModal: React.FC<AdminLogsModalProps> = ({ open, onClose })
             ),
             event_entries(
               event_id,
-              events(title)
+              events(title),
+              event_entry_members(participant_id)
             ),
             payments(
               id,
@@ -97,23 +120,27 @@ export const AdminLogsModal: React.FC<AdminLogsModalProps> = ({ open, onClose })
               amount,
               currency,
               provider_payment_id,
-              paid_at
+              paid_at,
+              metadata
             )
           `)
           .order('created_at', { ascending: false })
-          .limit(100),
+          .order('id').range(start, end)),
+        allPages((start, end) => supabase.from('admin_audit_logs')
+          .select('id,target_id,actor_id,created_at,details').eq('action','PAYMENT_REVIEW')
+          .order('id', { ascending: false }).range(start, end)),
       ]);
 
-      if (profilesRes.error) throw profilesRes.error;
-      if (regsRes.error) throw regsRes.error;
-
-      setAccounts((profilesRes.data ?? []) as AccountLogRow[]);
-
-      const formattedRegs: RegistrationLogRow[] = ((regsRes.data ?? []) as Array<any>).map((r) => {
+      setReviews(reviewRows);
+      setAccounts(profilesRes as AccountLogRow[]);
+      const formattedRegs: RegistrationLogRow[] = regsRes.map((r: any) => {
         const payRow = Array.isArray(r.payments) ? r.payments[0] : r.payments;
         const eventTitles: string[] = (r.event_entries ?? []).map((ee: any) => {
           const evObj = Array.isArray(ee.events) ? ee.events[0] : ee.events;
-          return evObj?.title ?? ee.event_id;
+          const names = (ee.event_entry_members ?? []).map((member: { participant_id: string }) =>
+            r.registration_participants.find((person: { id: string }) => person.id === member.participant_id)?.full_name
+          ).filter(Boolean);
+          return [evObj?.title ?? ee.event_id, names.join(', ')].filter(Boolean).join(' / ');
         });
 
         return {
@@ -136,6 +163,9 @@ export const AdminLogsModal: React.FC<AdminLogsModalProps> = ({ open, onClose })
                 currency: payRow.currency ?? 'INR',
                 provider_payment_id: payRow.provider_payment_id ?? null,
                 paid_at: payRow.paid_at ?? null,
+                proofPath: payRow.metadata?.proof_screenshot_path ?? null,
+                proofBucket: payRow.metadata?.proof_bucket ?? 'manual-payment-proofs',
+                submittedAt: payRow.metadata?.utr_submitted_at ?? null,
               }
             : null,
         };
@@ -166,12 +196,98 @@ export const AdminLogsModal: React.FC<AdminLogsModalProps> = ({ open, onClose })
         void fetchLiveLogs();
       })
       .subscribe();
+    
 
     return () => {
       void supabase.removeChannel(channel);
     };
   }, [open, fetchLiveLogs]);
 
+ const review = async (payment: NonNullable<RegistrationLogRow['payment']>) => {
+  const markingPaid = payment.status !== 'PAID';
+  const next = markingPaid
+    ? 'PAID'
+    : payment.method === 'ONLINE'
+    ? 'PENDING'
+    : 'PENDING_ONSPOT';
+
+  const cleanUtr = String(payment.provider_payment_id ?? '').trim();
+  if (
+    markingPaid &&
+    payment.method === 'ONLINE' &&
+    (!/^[0-9]{12}$/.test(cleanUtr) || /^([0-9])\1{11}$/.test(cleanUtr))
+  ) {
+    setErrorMsg('Cannot mark PAID: participant has not submitted a valid 12-digit UTR.');
+    return;
+  }
+
+  setBusyPayment(payment.id);
+  setErrorMsg(null);
+  try {
+    const updatePayload = markingPaid
+      ? {
+          status: 'PAID',
+          provider: payment.method === 'ONLINE' ? 'UPI_SBI' : null,
+          provider_payment_id: payment.method === 'ONLINE' ? cleanUtr : payment.provider_payment_id,
+          provider_signature_verified: payment.method === 'ONLINE',
+          paid_at: new Date().toISOString(),
+        }
+      : {
+          status: next,
+          provider_signature_verified: false,
+          paid_at: null,
+        };
+
+    const { error, data } = await supabase
+      .from('payments')
+      .update(updatePayload)
+      .eq('id', payment.id)
+      .eq('status', payment.status)
+      .select('id')
+      .maybeSingle();
+
+    if (error || !data) {
+      throw new Error(error?.message ?? 'Payment changed. Refresh and review again.');
+    }
+    await fetchLiveLogs();
+  } catch (err) {
+    setErrorMsg(err instanceof Error ? err.message : 'Could not update payment.');
+  } finally {
+    setBusyPayment(null);
+  }
+};
+
+const openProof = async (payment: NonNullable<RegistrationLogRow['payment']>) => {
+  if (!payment.proofPath) return;
+  setErrorMsg(null);
+
+  const cleanPath = payment.proofPath
+    .trim()
+    .replace(/^\/+/, '')
+    .replace(/^(manual-payment-proofs|payment-proofs)\//, '');
+
+  const primaryBucket =
+    payment.proofBucket && payment.proofBucket !== 'payment-proofs'
+      ? payment.proofBucket
+      : 'manual-payment-proofs';
+
+  let res = await supabase.storage
+    .from(primaryBucket)
+    .createSignedUrl(cleanPath, 60 * 10);
+
+  if (res.error && primaryBucket !== 'payment-proofs') {
+    res = await supabase.storage
+      .from('payment-proofs')
+      .createSignedUrl(cleanPath, 60 * 10);
+  }
+
+  if (res.error || !res.data?.signedUrl) {
+    setErrorMsg(res.error?.message ?? 'Could not load payment screenshot.');
+    return;
+  }
+
+  setPreview({ id: payment.id, url: res.data.signedUrl });
+};
   if (!open) return null;
 
   const accountById = new Map<string, AccountLogRow>(accounts.map((a) => [a.id, a]));
@@ -192,7 +308,7 @@ export const AdminLogsModal: React.FC<AdminLogsModalProps> = ({ open, onClose })
   );
 
   const visibleRegistrations = (
-    activeTab === 'PAID'
+    activeTab === 'PENDING' ? registrations.filter(r => r.payment?.status === 'PENDING') : activeTab === 'PAID'
       ? paidRegistrations
       : activeTab === 'ONSPOT'
       ? onspotRegistrations
@@ -220,6 +336,7 @@ export const AdminLogsModal: React.FC<AdminLogsModalProps> = ({ open, onClose })
       ...participantFields,
     ]);
   });
+  
 
   return (
     <div className="fixed inset-0 z-[90] bg-[#050508]/90 backdrop-blur-xl flex items-center justify-center p-4 sm:p-8 font-mono text-xs">
@@ -288,6 +405,7 @@ export const AdminLogsModal: React.FC<AdminLogsModalProps> = ({ open, onClose })
                 { id: 'ALL', label: 'ALL LIVE LOGS' },
                 { id: 'ACCOUNTS', label: `ACCOUNTS CREATED (${accounts.length})` },
                 { id: 'REGISTERED', label: `REGISTERED (${registrations.length})` },
+                { id: 'PENDING', label: 'PENDING REVIEW' },
                 { id: 'PAID', label: `PAID (${paidRegistrations.length})` },
                 { id: 'ONSPOT', label: `ON-SPOT PLAN (${onspotRegistrations.length})` },
               ] as const
@@ -409,6 +527,7 @@ export const AdminLogsModal: React.FC<AdminLogsModalProps> = ({ open, onClose })
                         const isPaid = reg.payment?.status === 'PAID';
                         const isOnspot =
                           reg.payment?.method === 'ON_SPOT' || reg.payment?.status === 'PENDING_ONSPOT';
+                          
 
                         return (
                           <tr key={reg.id} className="border-b border-white/5 hover:bg-white/5 align-top">
@@ -433,7 +552,7 @@ export const AdminLogsModal: React.FC<AdminLogsModalProps> = ({ open, onClose })
                                       {p.email ? ` (${p.email})` : ''}
                                     </div>
                                     <div className="text-[10px] text-[#8A8D93]">
-                                      ID: {p.id}
+                                      {p.phone} {p.academic_year} / ID: {p.id}
                                       {p.profile_id ? ` · PROFILE: ${p.profile_id}` : ''}
                                     </div>
                                   </div>
@@ -464,6 +583,23 @@ export const AdminLogsModal: React.FC<AdminLogsModalProps> = ({ open, onClose })
                               <div className="text-[10px] text-[#8A8D93]">
                                 REF: <span className="text-[#EBE6DC]">{reg.payment?.provider_payment_id || '—'}</span>
                               </div>
+                              {reg.payment && (
+                                <div className="space-y-2">
+                                  {reviews.filter(entry => entry.target_id === reg.payment?.id).map(entry =>
+                                    <div key={entry.id}>{entry.details.from} to {entry.details.to} / {new Date(entry.created_at).toLocaleString()} / {entry.actor_id ? (accountById.get(entry.actor_id)?.email ?? entry.actor_id) : 'Supabase dashboard or database'}</div>
+                                  )}
+                                  {reg.payment.submittedAt && <div>Submitted {new Date(reg.payment.submittedAt).toLocaleString()}</div>}
+                                  {reg.payment.paid_at && <div>Paid {new Date(reg.payment.paid_at).toLocaleString()}</div>}
+                                  {reg.payment.proofPath ? <button className="underline text-cyan-300" onClick={() => void openProof(reg.payment!)}>View screenshot</button>
+                                    : reg.payment.method === 'ONLINE' && <div>No screenshot attached</div>}
+                                  {preview?.id === reg.payment.id && <a href={preview.url} target="_blank" rel="noreferrer"><img src={preview.url} className="w-48" alt="Payment screenshot, open full size" /></a>}
+                                  {['PAID','PENDING','PENDING_ONSPOT'].includes(reg.payment.status) &&
+                                    <button disabled={busyPayment !== null} className="block border px-2 py-1 text-cyan-300"
+                                      onClick={() => void review(reg.payment!)}>
+                                      {isPaid ? 'Return to pending' : 'Mark paid after review'}
+                                    </button>}
+                                </div>
+                              )}
                               {reg.payment?.id && (
                                 <div className="text-[10px] text-[#8A8D93]">
                                   PAY UUID: {reg.payment.id}

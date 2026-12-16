@@ -98,8 +98,7 @@ export const SYMPOSIUM_CONFIG = {
     'Contingent Limit: A maximum of 26 participants per department is permitted from each participating college.',
      'Registration Process: Both solo and team registrations are accepted (subject to individual event team size limits).', 
      'On-spot registration opens at 8:30 AM and closes strictly at 9:15 AM at the Multipurpose Auditorium.',
-     'Event Participation Limit: A participant may take part in a maximum of two events in total: one Technical event and one NonTechnical event.', 
-     'Exclusivity Rule: Participants registering for Vecnas Paradox (Buildathon – Flagship Event) or Arcade Draft (IPL Auction) are strictly not permitted to participate in any other event.',
+     'Choose up to one regular Technical and one regular Non-Technical event. Vecnas Paradox and Arcade Draft can each be added to that selection.', 
      ' Mandatory Verification Documents: All participants must carry a valid College ID Card along with a Bonafide Certificate (mandatory).',
      ' Online-registered participants must additionally produce their Hawkins ID Pass as proof of registration receipt.',
      ' Dress Code: Boys: Formal attire must be strictly maintained. Girls: Chudithar or Top with Shawl must be worn.',
@@ -274,7 +273,6 @@ export const SYMPOSIUM_CONFIG = {
     "shortDesc": "Ace the IPL trivia prelims and manage a ₹100 Crore virtual purse to build a 12-player squad.",
     "fullDescription": "Compete in a two-round IPL auction challenge starting with a 25-minute IPL history and statistics quiz (2008–2026). The top 8 teams advance to a live auction with a hidden IPL franchise identity and a ₹100 Crore virtual purse to assemble a mandatory 12-player squad under strict role and overseas limits.",
     "rules": [
-      "Exclusivity Rule: Participants registered for Arcade Draft are strictly not permitted to participate in any other event.",
       "Round 1 (Prelims): 25-minute quiz with 20 MCQs on IPL history and statistics (2008–2026); +1 mark for correct answers, -1 for wrong or unattempted. Top 8 teams qualify (ties broken by shortest submission time).",
       "Round 2 (Finals): Qualified teams draw a hidden IPL franchise and get a ₹100 Crore virtual purse to build a mandatory 12-player squad (4 Batsmen, 4 Bowlers, 2 All-rounders, 1 Wicketkeeper, and 1 Impact Player, including exactly 4 overseas players).",
       "Mobile phones and external help are prohibited; once 'SOLD' is announced, bids cannot be withdrawn. Exceeding ₹100 Crore or failing squad composition rules leads to disqualification."
@@ -568,27 +566,12 @@ export function validateEventSelection(
     return 'Invalid event selection.';
   }
 
-  const flagship = selectedEvents.filter(
-    event => event.id === 'vecnas-paradox'
+  const regular = selectedEvents.filter(event =>
+    event.id !== 'vecnas-paradox' && event.id !== 'palace-arcade-draft'
   );
-
-  if (flagship.length > 0) {
-    return selectedEvents.length === 1
-      ? null
-      : 'Flagship event must be selected alone.';
-  }
-
-  const technicalCount = selectedEvents.filter(
-    event => event.category === 'TECHNICAL'
-  ).length;
-
-  const nonTechnicalCount = selectedEvents.filter(
-    event => event.category === 'NON-TECHNICAL'
-  ).length;
-
-  if (technicalCount > 1 || nonTechnicalCount > 1) {
-    return 'Select a maximum of one Technical and one Non-Technical event.';
-  }
+  if (['TECHNICAL', 'NON-TECHNICAL'].some(category =>
+    regular.filter(event => event.category === category).length > 1
+  )) return 'Choose up to one regular Technical and one regular Non-Technical event.';
 
   return null;
 }
