@@ -109,7 +109,7 @@ const nonVegCount = allParticipants.filter((p) => p.food_preference === 'NON_VEG
               full_name,
               email,
               phone,
-              academic_year
+              academic_year,
               food_preference
             ),
             event_entries(
