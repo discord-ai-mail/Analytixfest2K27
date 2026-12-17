@@ -1675,12 +1675,7 @@ if (eventComboError) {
                   >
                     + ADD PARTICIPANT
                   </button>
-                  <div className="text-[10px] text-[#8A8D93] truncate">
-  {person.email} · {person.academic_year} ·{' '}
-  <span className="text-[#EBE6DC]">
-    {person.food_preference === 'NON_VEG' ? '🍗 NON-VEG' : '🥬 VEG'}
-  </span>
-</div>
+                  
                   
                   {participants.length > 0 && (
                     <div className="space-y-2 pt-2">
@@ -1688,6 +1683,12 @@ if (eventComboError) {
                         <div key={person.id} className="flex items-center justify-between gap-3 p-2 bg-[#12161F] border border-white/10">
                           <div className="min-w-0">
                             <div className="text-[#EBE6DC] font-bold">{index + 1}. {person.full_name}</div>
+                            <div className="text-[10px] text-[#8A8D93] truncate">
+  {person.email} · {person.academic_year} ·{' '}
+  <span className="text-[#EBE6DC]">
+    {person.food_preference === 'NON_VEG' ? '🍗 NON-VEG' : '🥬 VEG'}
+  </span>
+</div>
                             <div className="text-[10px] text-[#8A8D93] truncate">{person.email} · {person.academic_year}</div>
                           </div>
                           <button type="button" onClick={() => handleRemoveParticipant(person.id)} className="text-[#ff8090] hover:text-white px-2 py-1">REMOVE</button>
