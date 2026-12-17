@@ -176,6 +176,7 @@ interface ParticipantDraft {
   email: string;
   phone: string;
   academic_year: string;
+  food_preference: 'VEG' | 'NON_VEG';
 }
 
 interface RegistrationEventRule {
@@ -294,6 +295,7 @@ export function App() {
   const [memberEmailTouched, setMemberEmailTouched] = useState(false);
   const [memberPhone, setMemberPhone] = useState('');
   const [memberYear, setMemberYear] = useState('UG I');
+  const [memberFoodPreference, setMemberFoodPreference] = useState<'VEG' | 'NON_VEG'>('VEG');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [referralIdInput, setReferralIdInput] = useState('');
@@ -556,6 +558,7 @@ export function App() {
     setErrorMessage(null);
     const name = memberName.trim().replace(/\s+/g, ' ');
     const email = memberEmail.trim().toLowerCase();
+   
 
     if (name.length < 2 || name.length > 100 || !/^\p{L}[\p{L}\p{M} .\u2019'-]*$/u.test(name) ||
         (name.match(/\p{L}/gu) ?? []).length < 2) {
@@ -590,6 +593,7 @@ export function App() {
       email,
       phone,
       academic_year: memberYear,
+      food_preference: memberFoodPreference,
     };
     setParticipants(current => [...current, person]);
     setMemberName('');
@@ -833,6 +837,7 @@ if (eventComboError) {
             email: person.email.trim().toLowerCase(),
             phone: person.phone || null,
             academic_year: person.academic_year,
+            food_preference: person.food_preference,
           })),
         };
       });
@@ -1652,6 +1657,16 @@ if (eventComboError) {
                       <option value="PG I">PG I</option>
                       <option value="PG II">PG II</option>
                     </select>
+                    <select
+  value={memberFoodPreference}
+  onChange={e => setMemberFoodPreference(e.target.value as 'VEG' | 'NON_VEG')}
+  aria-label="Food token preference"
+  className="px-3 py-2.5 bg-[#12161F] border border-white/20 text-[#EBE6DC] focus:border-[#00F0FF] outline-none"
+>
+  <option value="VEG">🥬 VEG TOKEN</option>
+  <option value="NON_VEG">🍗 NON-VEG TOKEN</option>
+</select>
+                    
                   </div>
                   <button
                     type="button"
@@ -1660,6 +1675,13 @@ if (eventComboError) {
                   >
                     + ADD PARTICIPANT
                   </button>
+                  <div className="text-[10px] text-[#8A8D93] truncate">
+  {person.email} · {person.academic_year} ·{' '}
+  <span className="text-[#EBE6DC]">
+    {person.food_preference === 'NON_VEG' ? '🍗 NON-VEG' : '🥬 VEG'}
+  </span>
+</div>
+                  
                   {participants.length > 0 && (
                     <div className="space-y-2 pt-2">
                       {participants.map((person, index) => (
