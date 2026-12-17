@@ -311,36 +311,102 @@ const openProof = async (payment: NonNullable<RegistrationLogRow['payment']>) =>
     (r) => r.payment?.method === 'ON_SPOT' || r.payment?.status === 'PENDING_ONSPOT'
   );
 
-  const visibleRegistrations = (
-    activeTab === 'PENDING' ? registrations.filter(r => r.payment?.status === 'PENDING') : activeTab === 'PAID'
-      ? paidRegistrations
-      : activeTab === 'ONSPOT'
-      ? onspotRegistrations
-      : registrations
-  ).filter((reg) => {
-    const creator = accountById.get(reg.created_by);
-    const participantFields = reg.participants.flatMap((p) => [
+  const normalizedQuery = searchQuery
+  .trim()
+  .toLowerCase()
+  .replace(/[_-]+/g, ' ')
+  .replace(/\s+/g, ' ');
+
+const visibleRegistrations = (
+  activeTab === 'PENDING'
+    ? registrations.filter((r) => r.payment?.status === 'PENDING')
+    : activeTab === 'PAID'
+    ? paidRegistrations
+    : activeTab === 'ONSPOT'
+    ? onspotRegistrations
+    : registrations
+).filter((reg) => {
+  if (!normalizedQuery) return true;
+
+  const creator = accountById.get(reg.created_by);
+  const participantFields = reg.participants.flatMap((p) => {
+    const food = (p.food_preference ?? 'VEG').toUpperCase();
+    const foodAliases =
+      food === 'NON_VEG'
+        ? ['non veg', 'non-veg', 'non_veg', 'non vegetarian', '🍗']
+        : ['veg', 'vegetarian', '🥬'];
+
+    return [
       p.id,
       p.profile_id,
       p.full_name,
       p.email,
       p.phone,
-    ]);
-    return matchesQuery([
-      reg.id,
-      reg.registration_code,
-      reg.created_by,
-      creator?.email,
-      creator?.full_name,
-      reg.college_name,
-      reg.department_name,
-      reg.events.join(' '),
-      reg.payment?.id,
-      reg.payment?.provider_payment_id,
-      ...participantFields,
-    ]);
+      p.academic_year,
+      food,
+      ...foodAliases,
+    ];
   });
-  
+
+  // Also allow matching "technical" vs "non technical" / "non-technical" accurately
+  const eventsText = reg.events.join(' ');
+  const eventHaystack = eventsText
+    .toLowerCase()
+    .replace(/[_-]+/g, ' ')
+    .replace(/\s+/g, ' ');
+
+  const isNonTechQuery =
+    normalizedQuery === 'non technical' ||
+    normalizedQuery === 'non tech' ||
+    normalizedQuery === 'nontechnical';
+  const isTechOnlyQuery = normalizedQuery === 'technical' || normalizedQuery === 'tech';
+
+  if (isNonTechQuery) {
+    return (
+      eventHaystack.includes('non technical') ||
+      eventHaystack.includes('non tech') ||
+      participantFields.some((v) => (v ?? '').toLowerCase().includes(normalizedQuery))
+    );
+  }
+
+  if (isTechOnlyQuery) {
+    // Strip "non technical" occurrences so typing "technical" matches technical events cleanly
+    const strippedNonTech = eventHaystack
+      .replace(/\bnon\s+technical\b/g, '')
+      .replace(/\bnon\s+tech\b/g, '');
+    return (
+      strippedNonTech.includes('technical') ||
+      strippedNonTech.includes('tech') ||
+      participantFields.some((v) => (v ?? '').toLowerCase().includes(normalizedQuery))
+    );
+  }
+
+  const haystack = [
+    reg.id,
+    reg.registration_code,
+    reg.created_by,
+    creator?.email,
+    creator?.full_name,
+    reg.college_name,
+    reg.department_name,
+    reg.status,
+    reg.registration_type,
+    eventsText,
+    reg.payment?.id,
+    reg.payment?.status,
+    reg.payment?.method,
+    reg.payment?.provider_payment_id,
+    ...participantFields,
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase()
+    .replace(/[_-]+/g, ' ')
+    .replace(/\s+/g, ' ');
+
+  return haystack.includes(normalizedQuery);
+});
+
 
   return (
     <div className="fixed inset-0 z-[90] bg-[#050508]/90 backdrop-blur-xl flex items-center justify-center p-4 sm:p-8 font-mono text-xs">
@@ -431,12 +497,13 @@ const openProof = async (payment: NonNullable<RegistrationLogRow['payment']>) =>
 
           <div className="flex items-center gap-2 flex-1 min-w-[240px] max-w-md">
             <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search UUID, HK-27 pass, UPI ref, name, email..."
-              className="w-full px-3 py-1.5 bg-[#12161F] border border-white/20 text-[#EBE6DC] focus:border-[#00F0FF] outline-none text-[11px]"
-            />
+  type="text"
+  value={searchQuery}
+  onChange={(e) => setSearchQuery(e.target.value)}
+  placeholder="Filter by Pass ID, college, technical, non technical, veg/non-veg, or UUID..."
+  className="w-full px-3 py-1.5 bg-[#12161F] border border-white/20 text-[#EBE6DC] focus:border-[#00F0FF] outline-none text-[11px]"
+/>
+
             {searchQuery && (
               <button
                 type="button"
