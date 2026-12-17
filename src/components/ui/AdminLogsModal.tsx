@@ -33,6 +33,7 @@ interface RegistrationLogRow {
     email: string | null;
     phone: string | null;
     academic_year: string | null;
+    food_preference?: 'VEG' | 'NON_VEG' | null;
   }>;
   events: string[];
   payment: {
@@ -78,7 +79,9 @@ export const AdminLogsModal: React.FC<AdminLogsModalProps> = ({ open, onClose })
   const [busyPayment, setBusyPayment] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ id: string; url: string } | null>(null);
   useEffect(() => { if (!open) setPreview(null); }, [open]);
-
+ const allParticipants = registrations.flatMap((r) => r.participants);
+const vegCount = allParticipants.filter((p) => p.food_preference !== 'NON_VEG').length;
+const nonVegCount = allParticipants.filter((p) => p.food_preference === 'NON_VEG').length;
   const fetchLiveLogs = useCallback(async () => {
     setLoading(true);
     setErrorMsg(null);
@@ -107,6 +110,7 @@ export const AdminLogsModal: React.FC<AdminLogsModalProps> = ({ open, onClose })
               email,
               phone,
               academic_year
+              food_preference
             ),
             event_entries(
               event_id,
@@ -552,7 +556,10 @@ const openProof = async (payment: NonNullable<RegistrationLogRow['payment']>) =>
                                       {p.email ? ` (${p.email})` : ''}
                                     </div>
                                     <div className="text-[10px] text-[#8A8D93]">
-                                      {p.phone} {p.academic_year} / ID: {p.id}
+                                      {p.phone} {p.academic_year} 
+                                      <span className="text-[#EBE6DC] font-bold">
+    {p.food_preference === 'NON_VEG' ? '🍗 NON-VEG' : '🥬 VEG'}
+  </span> / ID: {p.id}
                                       {p.profile_id ? ` · PROFILE: ${p.profile_id}` : ''}
                                     </div>
                                   </div>
