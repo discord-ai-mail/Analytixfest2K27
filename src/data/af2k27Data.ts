@@ -246,7 +246,7 @@ export const SYMPOSIUM_CONFIG = {
     "teamSize": "1 – 2 Operatives",
     "prizePool": "Winner & Runner-Up Shields + Certificates of Appreciation",
     "shortDesc": "Step into the Upside Down of generative AI—an image recreation challenge where participants decode a hidden reference image and craft original prompts to reconstruct it as accurately as possible.",
-    "fullDescription": "",
+    "fullDescription": "Prompts and images must be created entirely during the event; pre-made or previouslygenerated images are strictly prohibited. Copying prompts from others, taking outside assistance, or using unauthorised tools will lead to immediate disqualification.",
     "rules": [
       "Round 1 – Signal Decoding & Prompt Crafting: 30 – 40 minutes to analyse the reference image, engineer original prompts, and generate the closest match using approved AI tools (DALL·E, ChatGPT, Stable Diffusion, or organiser-approved tools).",
       "Round 2 – Portal Submission & Verification: Submit both the final generated image and the exact prompt used before the deadline.",
