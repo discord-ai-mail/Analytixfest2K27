@@ -319,10 +319,11 @@ export const SYMPOSIUM_CONFIG = {
     "venue": "Multipurpose Auditorium",
     "teamSize": "5-6 Operatives",
     "prizePool": "Winner & Runner-Up Shields + Certificates of Appreciation",
-    "shortDesc": "Bring high-energy 80s ad-zap creativity and stage flair in teams of 5–6.",
+    "shortDesc": "Deliver a Hawkins-style viral ad campaign with quick thinking and stage flair.",
     "fullDescription": "Step up in teams of 5–6 for a lively 80s-inspired Ad-Zap challenge. Detailed round structure, preparation time, and performance guidelines will be updated shortly and announced by the event heads.",
     "rules": [
-      "Detailed round structure, preparation time, and performance guidelines will be updated shortly and announced by the event heads.",
+      "Round 1 – Hawkins Screening (Prelims): Conducted if more than 10 teams participate; otherwise, a direct final round is held..",
+      "Round 2 – Live Surfer Boy Broadcast (Finals): Topics and slots allotted via Draw of Lots, with 5 minutes for preparation and 5 minutes for on-stage performance.",
       "Participants may dress according to their event concept and performance criteria.",
       "Performances must stay within ethical, professional, and symposium decorum standards."
     ],
