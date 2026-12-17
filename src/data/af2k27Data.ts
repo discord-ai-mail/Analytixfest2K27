@@ -245,11 +245,11 @@ export const SYMPOSIUM_CONFIG = {
     "venue": "CS Lab 3, PG Block",
     "teamSize": "1 – 2 Operatives",
     "prizePool": "Winner & Runner-Up Shields + Certificates of Appreciation",
-    "shortDesc": "Craft sharp, effective AI prompts and visual concepts for on-spot symposium challenges.",
-    "fullDescription": "Put your AI prompt engineering skills to the test in Promptecna. Teams of 1–2 members will respond to a prompt theme announced on the spot, following the detailed round structure and event-specific guidelines briefed by the event heads.",
+    "shortDesc": "Step into the Upside Down of generative AI—an image recreation challenge where participants decode a hidden reference image and craft original prompts to reconstruct it as accurately as possible.",
+    "fullDescription": "",
     "rules": [
-      "Detailed round structure and event-specific rules will be updated shortly and briefed by the event heads.",
-      "Prompts and visual outputs must strictly correspond to the theme announced on the spot.",
+      "Round 1 – Signal Decoding & Prompt Crafting: 30 – 40 minutes to analyse the reference image, engineer original prompts, and generate the closest match using approved AI tools (DALL·E, ChatGPT, Stable Diffusion, or organiser-approved tools).",
+      "Round 2 – Portal Submission & Verification: Submit both the final generated image and the exact prompt used before the deadline.",
       "Submissions are evaluated on visual aesthetic, responsiveness, prompt ingenuity, and usability.",
       "Pre-made templates from commercial site builders are strictly barred, and general symposium conduct and dress code rules apply."
     ],
