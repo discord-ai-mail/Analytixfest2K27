@@ -1197,7 +1197,7 @@ if (eventComboError) {
             near: 0.1,
             far: 300,
           }}
-          dpr={[0.8, 1.25]}
+          dpr={[0.75, 1]}
           gl={{
             antialias: false,
             powerPreference: 'high-performance',
