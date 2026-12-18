@@ -129,7 +129,8 @@ const StylizedHumanoid: React.FC<{
 const HawkinsNormalWorldAndEleven: React.FC = () => {
   const psychicRingsRef = useRef<THREE.Group>(null);
   const elevenGroupRef = useRef<THREE.Group>(null);
-  const alarmLightRef = useRef<THREE.PointLight>(null);
+  alarmLightRef.current.intensity = 6 + Math.sin(t * 3) * 2.5;
+
 
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime();
@@ -319,11 +320,12 @@ const riftFragmentShader = `
     float rim = smoothstep(crackWidth + 0.38, crackWidth * 0.3, dist) - core;
     float verticalFade = smoothstep(1.0, 0.15, abs(centered.y));
 
-    vec3 crimson = vec3(0.91, 0.11, 0.21) * (2.3 + uHoverBoost);
-    vec3 electricBlue = vec3(0.0, 0.94, 1.0) * 1.8;
-    vec3 hotCore = vec3(1.0, 0.82, 0.75) * 2.8;
+    vec3 crimson = vec3(0.78, 0.16, 0.24) * (1.15 + uHoverBoost * 0.4);
+vec3 electricBlue = vec3(0.22, 0.74, 0.97) * 0.9;
+vec3 hotCore = vec3(0.95, 0.72, 0.68) * 1.25;
 
-    float lightning = step(0.92, noise(vec2(centered.y * 24.0, uTime * 9.0))) * rim;
+float lightning = step(0.97, noise(vec2(centered.y * 16.0, uTime * 3.0))) * rim * 0.45;
+
     vec3 color = mix(crimson * rim, hotCore, core) + electricBlue * lightning;
 
     float alpha = clamp((core + rim * 0.85) * verticalFade, 0.0, 1.0);
@@ -801,14 +803,13 @@ const MindFlayerPresence: React.FC = () => {
     }
     if (lightningLightRef.current) {
       const flash =
-        Math.sin(t * 7.3) > 0.92 || Math.sin(t * 19.7 + 1.4) > 0.96
-          ? 85 + Math.random() * 90
-          : 8;
-      lightningLightRef.current.intensity = THREE.MathUtils.lerp(
-        lightningLightRef.current.intensity,
-        flash,
-        0.35
-      );
+  Math.sin(t * 2.1) > 0.965 ? 24 : 6;
+lightningLightRef.current.intensity = THREE.MathUtils.lerp(
+  lightningLightRef.current.intensity,
+  flash,
+  0.12
+);
+
     }
   });
 
@@ -1055,7 +1056,8 @@ const CameraSplineRig: React.FC = () => {
   const currentProgress = useRef(0);
 
   const normalWorldColor = useMemo(() => new THREE.Color('#131924'), []);
-  const upsideDownColor = useMemo(() => new THREE.Color('#050508'), []);
+  const upsideDownColor = useMemo(() => new THREE.Color('#0A101A'), []);
+
 
   const cameraPath = useMemo(() => {
     return new THREE.CatmullRomCurve3([
@@ -1154,11 +1156,12 @@ export const UpsideDownWorld: React.FC = () => {
 
       <gridHelper args={[240, 120, '#E71D36', '#12161F']} position={[0, -2.25, -90]} />
 
-      <EffectComposer>
-        <Bloom luminanceThreshold={0.28} mipmapBlur intensity={1.35} radius={0.65} />
-        <Noise opacity={0.045} />
-        <Vignette eskil={false} offset={0.18} darkness={0.92} />
-      </EffectComposer>
+      <EffectComposer multisampling={0}>
+  <Bloom luminanceThreshold={0.75} mipmapBlur intensity={0.45} radius={0.5} />
+  <Noise opacity={0.02} />
+  <Vignette eskil={false} offset={0.22} darkness={0.78} />
+</EffectComposer>
+
     </>
   );
 };
