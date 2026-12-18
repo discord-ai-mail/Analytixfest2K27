@@ -355,8 +355,8 @@ export const SYMPOSIUM_CONFIG = {
       "Taking help from outsiders, tampering with clues, or violating campus safety rules results in immediate disqualification."
     ],
     "coordinators": [
-      { "name": "Jerlin", "phone": "+918637691324", "telUri": "tel:+918637691324" },
-      { "name": "TBD Coordinator", "phone": "+910000000000", "telUri": "tel:+910000000000" }
+      { "name": "Jerlin G", "phone": "+918637691324", "telUri": "tel:+918637691324" },
+      { "name": "Jagadeshwaran K", "phone": "+919994127354", "telUri": "tel:+919994127354" }
     ],
     "registrationUrl": "#register-pass"
   }, 
