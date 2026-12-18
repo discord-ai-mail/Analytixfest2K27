@@ -192,7 +192,7 @@ export const SYMPOSIUM_CONFIG = {
       teamSize: '1 – 2 Operatives',
       prizePool: 'Winner & Runner-Up Shields + Certificates of Appreciation',
       shortDesc:
-  'Spot syntax, logic, and runtime bugs across DSA, Java, and Python to rescue Hawkins Lab scripts.',
+  'Spot syntax, logic, and runtime bugs across SQL and Python to rescue Hawkins Lab scripts.',
       fullDescription:
         'Locate critical syntax bugs, logic errors, and memory leaks planted inside Hawkins Lab communication scripts before the signal collapses into the Upside Down. Winners and Runners-Up receive shields and Certificates of Appreciation.',
       rules: [
