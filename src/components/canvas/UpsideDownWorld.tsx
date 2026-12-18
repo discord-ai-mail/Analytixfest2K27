@@ -129,8 +129,7 @@ const StylizedHumanoid: React.FC<{
 const HawkinsNormalWorldAndEleven: React.FC = () => {
   const psychicRingsRef = useRef<THREE.Group>(null);
   const elevenGroupRef = useRef<THREE.Group>(null);
-  const alarmLightRef.current.intensity = 6 + Math.sin(t * 3) * 2.5;
-
+  const alarmLightRef = useRef<THREE.PointLight>(null);
 
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime();
@@ -142,10 +141,10 @@ const HawkinsNormalWorldAndEleven: React.FC = () => {
       elevenGroupRef.current.position.y = -2.1 + Math.sin(t * 2.5) * 0.12;
     }
     if (alarmLightRef.current) {
-      alarmLightRef.current.intensity = 12 + Math.sin(t * 8) * 10;
+      alarmLightRef.current.intensity = 6 + Math.sin(t * 3) * 2.5;
     }
   });
-
+  
   return (
     <group>
       {[-12, -6, 0, 6, 12].map((zPos, idx) => (
