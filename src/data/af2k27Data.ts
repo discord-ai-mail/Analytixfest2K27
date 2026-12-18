@@ -196,14 +196,15 @@ export const SYMPOSIUM_CONFIG = {
       fullDescription:
         'Locate critical syntax bugs, logic errors, and memory leaks planted inside Hawkins Lab communication scripts before the signal collapses into the Upside Down. Winners and Runners-Up receive shields and Certificates of Appreciation.',
       rules: [
-        'Data Structures & Algorithms (DSA), Java, and Python.',
-        'Round 1 – Technical MCQ Prelims: A 20-minute screening test consisting of 30 multiple-choice questions covering DSA, Java, and Python (1 mark each, no negative marking). Top-performing teams qualify for Round 2.',
-        'Round 2 – Practical Debugging Challenge: Qualified teams will be given 7 programming problems containing intentional syntax, logical, runtime, or output errors to identify, fix, and execute within 40 minutes.',
-        'Mobile phones, internet access, AI tools, and external assistance are strictly prohibited throughout both rounds. In case of a tie, the team submitting in the shortest time will be ranked higher'
-      ],
+        'The competition consists of two rounds: Round 1 (Prelims) and Round 2 (Mains).',
+        'Round 1 – SQL Challenge: Participants will answer 30 SQL-based Multiple-Choice Questions (MCQs) within a time limit of 20 minutes.',
+        'Round 2 – Python Debugging Challenge: Participants will receive Python programs containing errors. Teams must identify and correct the errors and execute the corrected program using the provided computer within a time limit of 40 minutes.',
+        'Any form of malpractice or unfair means will result in immediate disqualification.',
+        'The decision of the judges/event in charge and coordinators will be final and binding.'
+              ],
       coordinators: [
         { name: 'Aravinthan G', phone: '+918344476965', telUri: 'tel:+918344476965' },
-        { name: 'Amala Binisha', phone: '+919363477258', telUri: 'tel:+919363477258' }
+        { name: 'Amala Binisha C', phone: '+919363477258', telUri: 'tel:+919363477258' }
       ],
       registrationUrl: '#register-pass',
     },
