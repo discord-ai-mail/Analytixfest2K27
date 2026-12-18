@@ -256,7 +256,7 @@ const HawkinsNormalWorldAndEleven: React.FC = () => {
         <pointLight
           ref={alarmLightRef}
           position={[0, 2.2, -1]}
-          color="#E71D36"
+          color="#C92A3E"
           intensity={16}
           distance={14}
         />
