@@ -121,3 +121,58 @@ html.lenis body {
     z-index: 99999;
   }
 }
+/* AF2K27 Safe Theme Override (No logic/backend/print changes) */
+:root {
+  --af-bg-base: #0a101a;
+  --af-bg-surface: #101927;
+  --af-text-main: #eef2f7;
+  --af-text-muted: #9aa5b4;
+  --af-crimson: #c92a3e;
+  --af-cyan: #38bdf8;
+}
+
+/* Reduce CRT glare & heavy neon flicker while keeping Stranger Things vibe */
+.crt-overlay {
+  opacity: 0.14 !important;
+}
+
+.neon-flicker {
+  animation: none !important;
+  text-shadow: 0 0 10px rgba(201, 42, 62, 0.35) !important;
+}
+
+.shadow-neon {
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(201, 42, 62, 0.35) !important;
+}
+
+/* Soften harsh black/red surfaces inside App sections */
+#scene-01,
+#scene-02,
+#scene-03,
+#scene-04,
+#scene-05,
+#scene-06,
+#scene-07 {
+  color: var(--af-text-main);
+}
+
+#scene-02 .bg-\[\#050508\]\/80,
+#scene-03 .bg-\[\#050508\]\/80,
+#scene-04 article,
+#scene-05 .bg-\[\#050508\]\/85,
+#scene-06 .bg-\[\#070910\]\/90,
+#scene-07 footer {
+  background-color: rgba(13, 21, 34, 0.88) !important;
+  border-color: rgba(148, 163, 184, 0.22) !important;
+}
+
+/* Keep thermal receipt crisp for printing */
+@media print {
+  .crt-overlay,
+  .neon-flicker,
+  .shadow-neon {
+    animation: none !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+}
