@@ -279,7 +279,7 @@ export const SYMPOSIUM_CONFIG = {
     ],
     "coordinators": [
       { "name": "Bhuvaneshwaran", "phone": "+916374239010", "telUri": "tel:+916374239010" },
-      { "name": "Vijay", "phone": "+91 6382243451", "telUri": "tel:+916382243451" }
+      { "name": "Sri Ram", "phone": "+916383005337", "telUri": "tel:+916383005337" }
     ],
     "registrationUrl": "#register-pass"
   },
