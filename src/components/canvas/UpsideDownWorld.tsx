@@ -129,7 +129,7 @@ const StylizedHumanoid: React.FC<{
 const HawkinsNormalWorldAndEleven: React.FC = () => {
   const psychicRingsRef = useRef<THREE.Group>(null);
   const elevenGroupRef = useRef<THREE.Group>(null);
-  alarmLightRef.current.intensity = 6 + Math.sin(t * 3) * 2.5;
+  const alarmLightRef.current.intensity = 6 + Math.sin(t * 3) * 2.5;
 
 
   useFrame(({ clock }) => {
