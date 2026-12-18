@@ -1197,15 +1197,20 @@ if (eventComboError) {
             near: 0.1,
             far: 300,
           }}
-          dpr={[0.75, 1]}
-          gl={{
-            antialias: false,
-            powerPreference: 'high-performance',
-            stencil: false,
-            depth: true,
-            alpha: true,
-          }}
-        >
+          dpr={
+    typeof window !== 'undefined' && window.innerWidth < 768
+      ? [0.6, 0.8]
+      : [0.75, 1]
+  }
+  gl={{
+    antialias: false,
+    powerPreference: 'low-power',
+    alpha: true,
+    stencil: false,
+    depth: true,
+  }}
+  frameloop="always"
+>
           <Suspense fallback={null}>
             <UpsideDownWorld />
           </Suspense>
