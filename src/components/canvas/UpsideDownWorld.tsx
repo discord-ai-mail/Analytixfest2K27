@@ -319,11 +319,11 @@ const riftFragmentShader = `
     float rim = smoothstep(crackWidth + 0.38, crackWidth * 0.3, dist) - core;
     float verticalFade = smoothstep(1.0, 0.15, abs(centered.y));
 
-    vec3 crimson = vec3(0.78, 0.16, 0.24) * (1.15 + uHoverBoost * 0.4);
+    vec3 crimson = vec3(0.44, 0.13, 0.23) * (1.15 + uHoverBoost * 0.4);
 vec3 electricBlue = vec3(0.22, 0.74, 0.97) * 0.9;
 vec3 hotCore = vec3(0.95, 0.72, 0.68) * 1.25;
 
-float lightning = step(0.97, noise(vec2(centered.y * 16.0, uTime * 3.0))) * rim * 0.45;
+float lightning = step(0.70, noise(vec2(centered.y * 16.0, uTime * 3.0))) * rim * 0.45;
 
     vec3 color = mix(crimson * rim, hotCore, core) + electricBlue * lightning;
 
