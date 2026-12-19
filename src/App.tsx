@@ -1381,11 +1381,9 @@ if (eventComboError) {
                 FOUR DIMENSIONAL SECTORS
               </span>
               <h2 className="stranger-title-solid text-4xl sm:text-6xl font-black mt-2">
-                ARTIFACTS OF THE RIFT.
+               THE RIFT.
               </h2>
-              <p className="font-sans text-[#8A8D93] mt-3 text-base sm:text-lg">
-                As the camera glides past our suspended 3D relics—Vecna’s Grandfather Clock, the Hellfire D20, the Cerebro CRT, and Hawkins Walkie-Talkie—choose your operational track.
-              </p>
+             
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
@@ -1513,10 +1511,10 @@ if (eventComboError) {
           <div className="max-w-7xl mx-auto w-full">
             <div className="max-w-xl bg-[#050508]/85 border border-[#E71D36]/50 p-6 sm:p-8 backdrop-blur-md">
               <span className="font-mono text-xs tracking-[0.3em] text-[#00F0FF]">
-                HAWKINS NIGHT BICYCLE PATROL
+               BICYCLE PATROL
               </span>
               <h2 className="stranger-title-solid text-3xl sm:text-5xl font-black mt-2">
-                THE CHRONO TIMELINE.
+                CHRONO TIMELINE.
               </h2>
               <p className="font-sans text-sm sm:text-base text-[#8A8D93] mt-2">
                 Scroll to pedal the 3D vintage cruiser bicycle down Mirkwood Road. Its volumetric headlight beam illuminates each chronological checkpoint of the AF2K27 schedule in 3D space.
@@ -1572,7 +1570,7 @@ if (eventComboError) {
               <div className="mt-5 p-3.5 bg-black/60 border border-[#00F0FF]/40 font-mono text-xs space-y-2">
                 <div className="text-[#00F0FF] font-bold flex items-center gap-2">
                   <Search className="w-3.5 h-3.5" />
-                  <span>RETURNING OPERATIVE LOOKUP BY ID</span>
+                  <span>OPERATIVE LOOKUP BY ID</span>
                 </div>
                 <div className="flex gap-2">
                   <input
@@ -1599,7 +1597,7 @@ if (eventComboError) {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <label className="block text-[#8A8D93]">FULL INSTITUTION / COLLEGE *</label>
+                      <label className="block text-[#8A8D93]">FULL INSTITUTION *</label>
                       <span
                         className={`text-[10px] ${
                           collegeCharCount >= 15 ? 'text-emerald-400' : 'text-amber-400'
@@ -1616,7 +1614,7 @@ if (eventComboError) {
                       value={operativeCollege}
                       onBlur={() => setCollegeTouched(true)}
                       onChange={e => setOperativeCollege(e.target.value)}
-                      placeholder="e.g. St. Joseph's College (Autonomous), Trichy"
+                      placeholder="Bishop Heber College"
                       className={`w-full px-3.5 py-3 bg-[#12161F] border text-[#EBE6DC] focus:outline-none ${
                         collegeLiveError
                           ? 'border-[#E71D36] focus:border-[#E71D36]'
@@ -1634,7 +1632,7 @@ if (eventComboError) {
                     )}
                   </div>
                   <div>
-                    <label className="block text-[#8A8D93] mb-1">DEPARTMENT / SPECIALIZATION *</label>
+                    <label className="block text-[#8A8D93] mb-1">DEPARTMENT *</label>
                     <input
                       type="text"
                       required
@@ -1808,8 +1806,8 @@ if (eventComboError) {
                       onChange={e => setPaymentMode(e.target.value as 'online' | 'onspot')}
                       className="w-full px-3.5 py-3 bg-[#12161F] border border-white/20 text-[#EBE6DC] focus:border-[#E71D36] focus:outline-none"
                     >
-                      <option value="online">Online Payment — Awaiting Verification</option>
-                      <option value="onspot">On-Spot Payment — Pay at Desk</option>
+                      <option value="online">Online Payment </option>
+                      <option value="onspot">On-Spot Payment </option>
                     </select>
                   </div>
                   <div className="p-3 border border-[#00F0FF]/30 bg-black/50 flex flex-col justify-center">
@@ -1878,7 +1876,7 @@ if (eventComboError) {
                   <div className="flex items-center gap-2">
                     <div className={`w-3 h-3 rounded-full ${isPrinting ? 'bg-[#E71D36] animate-ping' : 'bg-emerald-500'}`} />
                     <span className="font-mono text-xs text-[#00F0FF] font-bold tracking-widest">
-                      HAWKINS LAB THERMAL POS-3000
+                      HAWKINS LAB THERMAL
                     </span>
                   </div>
                   <span className="font-mono text-[10px] text-[#8A8D93] bg-black/60 px-2 py-0.5 border border-white/10">
@@ -1906,7 +1904,7 @@ if (eventComboError) {
                                         
                       <div className="text-center border-b border-black/30 pb-3">
                         <div className="text-xs font-bold tracking-widest uppercase">
-                          HAWKINS NATIONAL LABORATORY
+                          HAWKINS NATIONAL LAB
                         </div>
                         <div className="text-[10px] text-gray-600">
                           AF2K27 REGISTRATION PASS
