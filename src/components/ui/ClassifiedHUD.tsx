@@ -106,7 +106,7 @@ export const ClassifiedHUD: React.FC<ClassifiedHUDProps> = ({
             onClick={() => onJumpToSection('scene-05')}
             className="hover:text-[#E71D36] transition-colors whitespace-nowrap"
           >
-            04.BICYCLE_TIMELINE
+            04.TIMELINE
           </button>
           <button
             type="button"
@@ -188,7 +188,7 @@ export const ClassifiedHUD: React.FC<ClassifiedHUDProps> = ({
         <div className="fixed inset-0 z-50 bg-[#050508]/95 backdrop-blur-xl flex flex-col justify-between p-8 sm:p-16 border-4 border-[#E71D36]/30">
           <div className="flex justify-between items-center">
             <span className="font-mono text-xs tracking-[0.3em] text-[#E71D36]">
-              HAWKINS NATIONAL LABORATORY CLASSIFIED DIRECTORY
+              HAWKINS NATIONAL LAB
             </span>
             <button
               type="button"
@@ -201,13 +201,13 @@ export const ClassifiedHUD: React.FC<ClassifiedHUDProps> = ({
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 my-auto">
             {[
-              { id: 'scene-01', num: '01', title: 'THE ARRIVAL ENTER THE RIFT' },
-              { id: 'scene-02', num: '02', title: 'THE MANIFESTO UPSIDE DOWN' },
-              { id: 'scene-03', num: '03', title: 'SYMPOSIUM SECTORS & ARTIFACTS' },
-              { id: 'scene-04', num: '04', title: 'FEATURED CASE FILE EVENTS' },
-              { id: 'scene-05', num: '05', title: 'BICYCLE TIMELINE JOURNEY' },
-              { id: 'scene-06', num: '06', title: 'HELLFIRE PASS & REGISTRATION' },
-              { id: 'scene-07', num: '07', title: 'CLOSING THE GATE & CONTACTS' },
+              { id: 'scene-01', num: '01', title: 'ENTER THE RIFT' },
+              { id: 'scene-02', num: '02', title: 'UPSIDE DOWN' },
+              { id: 'scene-03', num: '03', title: 'SECTORS & ARTIFACTS' },
+              { id: 'scene-04', num: '04', title: 'CASE FILES' },
+              { id: 'scene-05', num: '05', title: 'TIMELINE JOURNEY' },
+              { id: 'scene-06', num: '06', title: 'HELLFIRE REGISTRATION' },
+              { id: 'scene-07', num: '07', title: 'GATE CLOSING' },
             ].map((item) => (
               <button
                 key={item.id}
