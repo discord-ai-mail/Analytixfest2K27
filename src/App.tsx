@@ -1483,7 +1483,6 @@ if (eventComboError) {
                   <div className="mt-6 pt-4 border-t border-white/10 space-y-3">
                     <div className="flex items-center justify-between font-mono text-xs text-[#8A8D93]">
                       <span>{ev.timing}</span>
-                      <span className="text-[#00F0FF] font-bold">BOUNTY: {ev.prizePool}</span>
                     </div>
 
                     <div className="flex items-center gap-2">
