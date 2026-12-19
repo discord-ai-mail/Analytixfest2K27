@@ -349,6 +349,7 @@ export function App() {
   const [currentPass, setCurrentPass] = useState<RegistrationRecord | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [adminLogsOpen, setAdminLogsOpen] = useState(false);
+  const [registrationPopupOpen, setRegistrationPopupOpen] = useState(false);
   const [upiRefId, setUpiRefId] = useState('');
   const [savingProof, setSavingProof] = useState(false);
   const [proofFile, setProofFile] = useState<File | null>(null);
@@ -955,6 +956,7 @@ if (eventComboError) {
       };
 
       setCurrentPass(record);
+      setRegistrationPopupOpen(true); 
       setProofFile(null);
       setUpiRefId('');
       uploadedProof.current = null;
@@ -2138,6 +2140,70 @@ if (eventComboError) {
         onSelectRegister={handleSelectRegisterForEvent}
       />
       <RulebookModal open={rulebookOpen} onClose={() => setRulebookOpen(false)} />
+      {registrationPopupOpen && currentPass && (
+  <div className="print-hide fixed inset-0 z-[10000] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div className="relative w-full max-w-md bg-[#0D1522] border-2 border-[#00F0FF]/70 rounded-xl p-6 text-center shadow-2xl space-y-4">
+      <button
+        type="button"
+        onClick={() => setRegistrationPopupOpen(false)}
+        aria-label="Close popup"
+        className="absolute top-3 right-3 text-[#9AA5B4] hover:text-white text-xl leading-none px-2"
+      >
+        ×
+      </button>
+
+      <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-[#25D366]/15 border border-[#25D366]/50 text-[#25D366] text-2xl mx-auto">
+        ✓
+      </div>
+
+      <div className="space-y-1">
+        <div className="font-mono text-[10px] tracking-[0.22em] uppercase text-[#00F0FF] font-bold">
+          {currentPass.paymentStatus === 'PAID'
+            ? 'CLEARANCE CONFIRMED'
+            : 'REGISTRATION SAVED'}
+        </div>
+        <h3 className="font-display text-lg font-black text-[#EEF2F7]">
+          {currentPass.passCode}
+        </h3>
+      </div>
+
+      <p className="font-mono text-xs text-[#EEF2F7] leading-relaxed bg-[#0A101A] border border-white/10 rounded-lg p-3">
+        {currentPass.paymentStatus === 'PENDING'
+          ? 'Your registration is saved and marked for manual verification. Until it is verified, your status will remain PENDING. You can check your registration details in your email (please also check your Spam folder).'
+          : `Your registration is saved successfully (${currentPass.paymentStatus}). You can check your registration details in your email (please also check your Spam folder).`}
+      </p>
+
+      <div className="text-left font-mono text-[11px] text-[#9AA5B4] space-y-1 px-1">
+        <div>
+          <span className="text-[#EEF2F7]">Events:</span>{' '}
+          {currentPass.selectedEvents.join(', ')}
+        </div>
+        <div>
+          <span className="text-[#EEF2F7]">Status:</span>{' '}
+          <span className="text-amber-300 font-bold">{currentPass.paymentStatus}</span>
+        </div>
+      </div>
+
+      <a
+        href="https://chat.whatsapp.com/BYhTYmtmDfk1u67LcVGKan"
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex items-center justify-center gap-2 w-full px-4 py-2.5 bg-[#25D366] hover:bg-[#20bd5a] text-[#050508] font-mono text-xs font-bold tracking-wider rounded-lg transition-colors"
+      >
+        JOIN ANALYTIXFEST 2K27 WHATSAPP →
+      </a>
+
+      <button
+        type="button"
+        onClick={() => setRegistrationPopupOpen(false)}
+        className="w-full py-2 border border-white/20 text-[#EEF2F7] hover:border-[#00F0FF] font-mono text-xs uppercase tracking-widest rounded-lg transition-colors"
+      >
+        OK, GOT IT
+      </button>
+    </div>
+  </div>
+)}
+      
       {role === 'ADMIN' && (
         <AdminLogsModal
           open={adminLogsOpen}
@@ -2145,6 +2211,7 @@ if (eventComboError) {
         />
       )}
     </div>
+    
   );
 }
 
