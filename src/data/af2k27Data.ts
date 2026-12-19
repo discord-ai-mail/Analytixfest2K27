@@ -357,7 +357,7 @@ export const SYMPOSIUM_CONFIG = {
       id: 'mile-01',
       time: '08:30 AM - 09:30 AM',
       code: 'SECURITY CLEARANCE',
-      title: 'HAWKINS SECURITY CLEARANCE & REGISTRATION VERIFICATION',
+      title: 'HAWKINS REGISTRATION',
       location: 'Multipurpose Auditorium Foyer',
       description:
         'Issuance of official Hawkins Lab Badges, survival kit',
@@ -367,7 +367,7 @@ export const SYMPOSIUM_CONFIG = {
       id: 'mile-02',
       time: '09:30 AM - 10:30 AM',
       code: 'DIMENSIONAL RIFT',
-      title: 'GRAND INAUGURATION: OPENING THE DIMENSIONAL RIFT',
+      title: 'OPENING THE RIFT',
       location: 'Multipurpose Auditorium',
       description:
         'Lighting the 80s Neon Lamp, Presidential Address, Keynote on Frontier AI & Data Science.',
@@ -377,7 +377,7 @@ export const SYMPOSIUM_CONFIG = {
       id: 'mile-03',
       time: '10:30 AM - 01:00 PM',
       code: 'MORNING COMBAT',
-      title: 'TECHNICAL ARENAS & INVESTIGATIONS GO LIVE',
+      title: 'TECHNICAL ARENAS',
       location: 'Admin Block,CS Block,Multipurpose',
       description:
         'Parallel kickoff of The Arcade Draft,Dungeons & Data, Cerebro Code, Hawkins Lab Dossier, Promptecna, and The Hellfire Query.',
@@ -417,7 +417,7 @@ export const SYMPOSIUM_CONFIG = {
       id: 'mile-07',
       time: '04:45 PM - 05:45 PM',
       code: 'CLOSING THE GATE',
-      title: 'VALEDICTORY CEREMONY & ACCOLADE DISTRIBUTION',
+      title: 'VALEDICTORY CEREMONY',
       location: 'Multipurpose Auditorium',
       description:
         'Presentation of Winner & Runner-Up Shields, Certificates of Appreciation, Certificates of Participation for all attendees, and closing remarks.',
