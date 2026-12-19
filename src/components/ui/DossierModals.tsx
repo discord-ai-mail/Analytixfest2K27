@@ -122,17 +122,22 @@ export const RulebookModal: React.FC<{ open: boolean; onClose: () => void }> = (
   if (!open) return null;
 
   const handleDownloadRulebook = () => {
-    const content = [
-      `====================================================================`,
-      `AF2K27 SYMPOSIUM — CLASSIFIED HAWKINS LAB RULEBOOK DOSSIER`,
-      `Dates: ${SYMPOSIUM_CONFIG.dates} | Venue: ${SYMPOSIUM_CONFIG.venueName}`,
-      `Registration Pass: ${SYMPOSIUM_CONFIG.registrationFee}`,
-      `====================================================================\n`,
-      ...SYMPOSIUM_CONFIG.events.map(
-        (ev) =>
-          `[${ev.caseCode}] ${ev.title} (${ev.category})\nTiming: ${ev.timing} | Venue: ${ev.venue} | ev.rules.map((r, i) => `  ${i + 1}. ${r}`).join('\n') + `\n`
-      ),
+  const content = [
+  '====================================================================',
+  'AF2K27 SYMPOSIUM — CLASSIFIED HAWKINS LAB RULEBOOK DOSSIER',
+  `Dates: ${SYMPOSIUM_CONFIG.dates} | Venue: ${SYMPOSIUM_CONFIG.venueName}`,
+  `Registration Pass: ${SYMPOSIUM_CONFIG.registrationFee}`,
+  '====================================================================\n',
+  ...SYMPOSIUM_CONFIG.events.map((ev) => {
+    const rulesText = ev.rules.map((r, i) => `  ${i + 1}. ${r}`).join('\n');
+    return [
+      `[${ev.caseCode}] ${ev.title} (${ev.category})`,
+      `Timing: ${ev.timing} | Venue: ${ev.venue} | Team: ${ev.teamSize}`,
+      rulesText,
+      '',
     ].join('\n');
+  }),
+].join('\n');
 
     const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
