@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { sendRegistrationEmail } from "../_shared/sendRegistrationEmail.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -73,6 +74,27 @@ Deno.serve(async (req) => {
       const safeMessage = error.message || "Registration could not be completed.";
       const status = error.code === "28000" ? 401 : error.code === "42501" ? 403 : 422;
       return jsonResponse({ error: safeMessage }, status);
+    }
+
+    // Non-blocking email notification: mail errors will not fail the registration
+    try {
+      const firstEvent = registration.events?.[0];
+      const primaryPerson = firstEvent?.participants?.[0];
+      if (primaryPerson?.email && data?.registration_code) {
+        await sendRegistrationEmail({
+          to: primaryPerson.email,
+          name: primaryPerson.full_name ?? "Participant",
+          passCode: data.registration_code,
+          college: data.college_name,
+          department: data.department_name,
+          events: (registration.events ?? []).map((ev: { event_id: string }) => ev.event_id),
+          participantCount: Number(data.participant_count ?? 1),
+          amount: Number(data.amount ?? 0),
+          paymentStatus: data.payment_status,
+        });
+      }
+    } catch (mailErr) {
+      console.error("[AF2K27] Email notification skipped:", mailErr);
     }
 
     return jsonResponse({ registration: data });
