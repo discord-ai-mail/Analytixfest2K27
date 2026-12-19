@@ -59,7 +59,6 @@ export const EventCaseFileModal: React.FC<EventModalProps> = ({
             <div className="text-[#8A8D93] flex items-center gap-1 text-[10px]">
               <Trophy className="w-3 h-3 text-[#00F0FF]" /> Prize
             </div>
-            <div className="text-[#00F0FF] font-bold mt-1">{event.prizePool}</div>
           </div>
         </div>
 
@@ -131,9 +130,7 @@ export const RulebookModal: React.FC<{ open: boolean; onClose: () => void }> = (
       `====================================================================\n`,
       ...SYMPOSIUM_CONFIG.events.map(
         (ev) =>
-          `[${ev.caseCode}] ${ev.title} (${ev.category})\nTiming: ${ev.timing} | Venue: ${ev.venue} | Prize: ${ev.prizePool}\nRules:\n` +
-          ev.rules.map((r, i) => `  ${i + 1}. ${r}`).join('\n') +
-          `\n`
+          `[${ev.caseCode}] ${ev.title} (${ev.category})\nTiming: ${ev.timing} | Venue: ${ev.venue} | ev.rules.map((r, i) => `  ${i + 1}. ${r}`).join('\n') + `\n`
       ),
     ].join('\n');
 
