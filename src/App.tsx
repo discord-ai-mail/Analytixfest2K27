@@ -1749,18 +1749,22 @@ if (eventComboError) {
                       const rule = getEventRule(ev.id);
                       const isSelected = selectedEvents.includes(ev.title);
                       return (
-                        <button
-                          key={ev.id}
-                          type="button"
-                          disabled={!rule}
-                          onClick={() => handleEventToggle(ev.title, ev.id)}
-                          className={`p-2.5 text-left border transition-all flex items-center justify-between disabled:opacity-40 ${
-                            isSelected ? 'bg-[#E71D36]/30 border-[#E71D36] text-white font-bold' : 'bg-[#12161F] border-white/10 text-[#8A8D93] hover:border-[#00F0FF]'
-                          }`}
-                        >
-                          <span className="truncate">{ev.title}{rule?.is_flagship ? : ''}</span> 
-                          <span className="text-[10px] uppercase px-1.5 py-0.5 bg-black/60 border border-white/10 text-[#00F0FF]">{ev.category}</span>
-                        </button>
+                       <button
+  key={ev.id}
+  type="button"
+  disabled={!rule}
+  onClick={() => handleEventToggle(ev.title, ev.id)}
+  className={`p-2.5 text-left border transition-all flex items-center justify-between gap-2 disabled:opacity-40 ${
+    isSelected
+      ? 'bg-[#E71D36]/30 border-[#E71D36] text-white font-bold'
+      : 'bg-[#12161F] border-white/10 text-[#8A8D93] hover:border-[#00F0FF]'
+  }`}
+>
+  <span className="truncate">{ev.title}</span>
+  <span className="text-[10px] uppercase px-1.5 py-0.5 bg-black/60 border border-white/10 text-[#00F0FF] shrink-0">
+    {ev.category}
+  </span>
+</button>
                       );
                     })}
                   </div>
