@@ -1640,7 +1640,7 @@ if (eventComboError) {
                       maxLength={80}
                       value={operativeDepartment}
                       onChange={e => setOperativeDepartment(e.target.value)}
-                      placeholder="e.g. Data Science / Computer Science"
+                      placeholder="e.g. Data Science"
                       className="w-full px-3.5 py-3 bg-[#12161F] border border-white/20 text-[#EBE6DC] focus:border-[#E71D36] focus:outline-none"
                     />
                     <p id="department-hint" className={departmentTouched && departmentError ? 'text-[#ff8090]' : 'text-[#8A8D93]'}>
@@ -1686,7 +1686,7 @@ if (eventComboError) {
                     <input
                       value={memberPhone}
                       onChange={e => setMemberPhone(e.target.value)}
-                      type="tel" autoComplete="tel" placeholder="PHONE * (10 to 15 digits)"
+                      type="tel" autoComplete="tel" placeholder="PHONE *"
                       className="px-3 py-2.5 bg-[#12161F] border border-white/20 text-[#EBE6DC] focus:border-[#00F0FF] outline-none"
                     />
                     <select
@@ -1758,7 +1758,7 @@ if (eventComboError) {
                             isSelected ? 'bg-[#E71D36]/30 border-[#E71D36] text-white font-bold' : 'bg-[#12161F] border-white/10 text-[#8A8D93] hover:border-[#00F0FF]'
                           }`}
                         >
-                          <span className="truncate">{ev.title}{rule?.is_flagship ? ' · FLAGSHIP' : ''}</span>
+                          {/* <span className="truncate">{ev.title}{rule?.is_flagship ?  : ''}</span> */}
                           <span className="text-[10px] uppercase px-1.5 py-0.5 bg-black/60 border border-white/10 text-[#00F0FF]">{ev.category}</span>
                         </button>
                       );
