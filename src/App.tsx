@@ -151,6 +151,48 @@ class ThermalPrinterAudio {
 }
 
 const printerAudio = new ThermalPrinterAudio();
+const WHATSAPP_COMMUNITY_URL = 'https://chat.whatsapp.com/BYhTYmtmDfk1u67LcVGKan';
+const WHATSAPP_COMMUNITY_QR = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(
+  WHATSAPP_COMMUNITY_URL
+)}`;
+
+const WhatsAppCommunityCard: React.FC = () => (
+  <div className="print-hide mt-4 p-4 bg-[#0D1522]/90 border border-[#25D366]/40 rounded-lg text-center space-y-3">
+    <div className="font-mono text-[10px] tracking-[0.2em] uppercase text-[#25D366] font-bold">
+      OFFICIAL WHATSAPP COMMUNITY
+    </div>
+    <div className="font-display text-sm font-black text-[#EEF2F7]">
+      AnalytixFest 2K27
+    </div>
+
+    <div className="flex justify-center">
+      <div className="bg-white p-2 rounded-md inline-block">
+        <img
+          src={WHATSAPP_COMMUNITY_QR}
+          alt="AnalytixFest 2K27 WhatsApp Community QR"
+          width={140}
+          height={140}
+          loading="lazy"
+          className="w-36 h-36 object-contain block"
+        />
+      </div>
+    </div>
+
+    <a
+      href={WHATSAPP_COMMUNITY_URL}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="inline-flex items-center justify-center gap-2 w-full sm:w-auto px-4 py-2 bg-[#25D366] hover:bg-[#20bd5a] text-[#050508] font-mono text-xs font-bold tracking-wider rounded transition-colors"
+    >
+      JOIN WHATSAPP COMMUNITY →
+    </a>
+
+    <p className="font-mono text-[10px] text-[#9AA5B4]">
+      Event updates, timings & announcements inga thaan varum.
+    </p>
+  </div>
+);
+
 
 interface RegistrationRecord {
   registrationId: string;
@@ -1694,7 +1736,7 @@ if (eventComboError) {
     {person.food_preference === 'NON_VEG' ? '🍗 NON-VEG' : '🥬 VEG'}
   </span>
 </div>
-                            <div className="text-[10px] text-[#8A8D93] truncate">{person.email} · {person.academic_year}</div>
+                            
                           </div>
                           <button type="button" onClick={() => handleRemoveParticipant(person.id)} className="text-[#ff8090] hover:text-white px-2 py-1">REMOVE</button>
                         </div>
@@ -1806,7 +1848,8 @@ if (eventComboError) {
               </form>
             </div>
 
-            <div id="print-wrapper" className="lg:col-span-5 perspective-[1200px]">
+            <div id="print-wrapper" className="lg:col-span-5 perspective-[1200px]">            
+              {currentPass && <WhatsAppCommunityCard />}
               {pendingId && currentPass && (
                 <section aria-live="polite" className="mb-4 space-y-3 border border-amber-400/50 p-5 bg-black/70">
                   <h3 className="text-amber-300">Entry held / {currentPass.passCode}</h3>
@@ -1858,51 +1901,7 @@ if (eventComboError) {
                         backgroundImage: 'linear-gradient(180deg, #ffffff 0%, #f4f4f6 100%)',
                       }}
                     >
-                      const WHATSAPP_COMMUNITY_URL = 'https://chat.whatsapp.com/BYhTYmtmDfk1u67LcVGKan';
-const WHATSAPP_COMMUNITY_QR = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(
-  WHATSAPP_COMMUNITY_URL
-)}`;
-
-const WhatsAppCommunityCard: React.FC = () => (
-  <div className="print:hidden mt-4 p-4 bg-[#0D1522]/90 border border-[#25D366]/40 rounded-lg text-center space-y-3">
-    <div className="font-mono text-[10px] tracking-[0.2em] uppercase text-[#25D366] font-bold">
-      OFFICIAL WHATSAPP COMMUNITY
-    </div>
-    <div className="font-display text-sm font-black text-[#EEF2F7]">
-      AnalytixFest 2K27
-    </div>
-
-    {/* QR Code (First) */}
-    <div className="flex justify-center">
-      <div className="bg-white p-2 rounded-md inline-block">
-        <img
-          src={WHATSAPP_COMMUNITY_QR}
-          alt="AnalytixFest 2K27 WhatsApp Community QR"
-          width={140}
-          height={140}
-          loading="lazy"
-          className="w-36 h-36 object-contain block"
-        />
-      </div>
-    </div>
-
-    {/* Link Button (Below QR) */}
-    <a
-      href={WHATSAPP_COMMUNITY_URL}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="inline-flex items-center justify-center gap-2 w-full sm:w-auto px-4 py-2 bg-[#25D366] hover:bg-[#20bd5a] text-[#050508] font-mono text-xs font-bold tracking-wider rounded transition-colors"
-    >
-      JOIN WHATSAPP COMMUNITY →
-    </a>
-
-    <p className="font-mono text-[10px] text-[#9AA5B4]">
-      Event updates, timings & announcements inga thaan varum.
-    </p>
-    {currentPass && <WhatsAppCommunityCard />}
-  </div>
-);
-                      
+                                        
                       <div className="text-center border-b border-black/30 pb-3">
                         <div className="text-xs font-bold tracking-widest uppercase">
                           HAWKINS NATIONAL LABORATORY
@@ -2013,9 +2012,14 @@ const WhatsAppCommunityCard: React.FC = () => (
                       </div>
                     </div>
                   )}
+                  
                 </div>
+                
               </div>
+              
             </div>
+                  
+            
           </div>
         </section>
 
