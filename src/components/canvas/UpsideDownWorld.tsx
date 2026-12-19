@@ -159,7 +159,7 @@ const HawkinsNormalWorldAndEleven: React.FC = () => {
           </mesh>
           <pointLight
             position={[0, -0.5, 0]}
-            color={zPos < -5 ? '#FF4D4D' : '#D8ECFF'}
+            color={zPos < -5 ? '#5d3636' : '#3b3f43'}
             intensity={zPos < -5 ? 8 : 6}
             distance={14}
           />
@@ -175,7 +175,7 @@ const HawkinsNormalWorldAndEleven: React.FC = () => {
           <mesh position={[-6.55, 1.5, zPos]}>
             <boxGeometry args={[0.05, 2.4, 3.6]} />
             <meshStandardMaterial
-              color="#00F0FF"
+              color="#243031"
               transparent
               opacity={0.22}
               emissive="#00F0FF"
@@ -188,7 +188,7 @@ const HawkinsNormalWorldAndEleven: React.FC = () => {
           </mesh>
           <mesh position={[0, -2.22, zPos]} rotation={[-Math.PI / 2, 0, 0]}>
             <planeGeometry args={[13.2, 0.35]} />
-            <meshBasicMaterial color={i === 0 ? '#E71D36' : '#F59E0B'} />
+            <meshBasicMaterial color={i === 0 ? '#433d3e' : '#F59E0B'} />
           </mesh>
         </group>
       ))}
@@ -205,11 +205,11 @@ const HawkinsNormalWorldAndEleven: React.FC = () => {
           </mesh>
           <mesh position={[-0.5, 0.35, 0.62]}>
             <planeGeometry args={[0.7, 0.5]} />
-            <meshBasicMaterial color="#00F0FF" />
+            <meshBasicMaterial color="#595e5f" />
           </mesh>
           <mesh position={[0.5, 0.35, 0.62]}>
             <planeGeometry args={[0.7, 0.5]} />
-            <meshBasicMaterial color="#E71D36" />
+            <meshBasicMaterial color="#644d50" />
           </mesh>
           <Html position={[0, 1.3, 0]} center distanceFactor={14}>
             <div className="pointer-events-none bg-black/85 border border-amber-400/70 px-2.5 py-1 font-mono text-[9px] text-amber-300 whitespace-nowrap">
@@ -256,7 +256,7 @@ const HawkinsNormalWorldAndEleven: React.FC = () => {
         <pointLight
           ref={alarmLightRef}
           position={[0, 2.2, -1]}
-          color="#C92A3E"
+          color="#422428"
           intensity={16}
           distance={14}
         />
@@ -308,26 +308,30 @@ const riftFragmentShader = `
     );
   }
 
-  void main() {
+ void main() {
     vec2 centered = vUv * 2.0 - 1.0;
-    float n = noise(vec2(centered.y * 6.0, uTime * 0.9)) * 0.35
-            + noise(vec2(centered.y * 18.0, -uTime * 1.8)) * 0.15;
-    float crackWidth = (1.0 - abs(centered.y) * 0.88) * (0.28 + n);
-    float dist = abs(centered.x + (n - 0.25) * 0.55);
+    float n = noise(vec2(centered.y * 6.0, uTime * 0.6)) * 0.30
+            + noise(vec2(centered.y * 14.0, -uTime * 1.1)) * 0.12;
+    float crackWidth = (1.0 - abs(centered.y) * 0.88) * (0.20 + n * 0.7);
+    float dist = abs(centered.x + (n - 0.22) * 0.45);
 
     float core = smoothstep(crackWidth, 0.0, dist);
-    float rim = smoothstep(crackWidth + 0.38, crackWidth * 0.3, dist) - core;
-    float verticalFade = smoothstep(1.0, 0.15, abs(centered.y));
+    float rim = smoothstep(crackWidth + 0.32, crackWidth * 0.35, dist) - core;
+    float verticalFade = smoothstep(1.0, 0.18, abs(centered.y));
 
-    vec3 crimson = vec3(0.44, 0.13, 0.23) * (1.15 + uHoverBoost * 0.4);
-vec3 electricBlue = vec3(0.22, 0.74, 0.97) * 0.9;
-vec3 hotCore = vec3(0.95, 0.72, 0.68) * 1.25;
+    // Muted Midnight Slate + Crimson palette (no HDR blow-out on scroll)
+    float hoverScale = 1.0 + uHoverBoost * 0.12;
+    vec3 crimson = vec3(0.36, 0.11, 0.19) * hoverScale;
+    vec3 electricBlue = vec3(0.14, 0.30, 0.48) * 0.45;
+    vec3 hotCore = vec3(0.28, 0.46, 0.56) * 0.62;
 
-float lightning = step(0.70, noise(vec2(centered.y * 16.0, uTime * 3.0))) * rim * 0.45;
+    // Rare, soft lightning instead of constant strobe
+    float sparkNoise = noise(vec2(centered.y * 12.0, uTime * 1.8));
+    float lightning = smoothstep(0.88, 0.96, sparkNoise) * rim * 0.22;
 
-    vec3 color = mix(crimson * rim, hotCore, core) + electricBlue * lightning;
+    vec3 color = mix(crimson * rim * 0.85, hotCore, core * 0.7) + electricBlue * lightning;
 
-    float alpha = clamp((core + rim * 0.85) * verticalFade, 0.0, 1.0);
+    float alpha = clamp((core * 0.55 + rim * 0.45) * verticalFade, 0.0, 0.72);
     gl_FragColor = vec4(color, alpha);
   }
 `;
