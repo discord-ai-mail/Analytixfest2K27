@@ -14,7 +14,6 @@ export interface SymposiumEvent {
   timing: string;
   venue: string;
   teamSize: string;
-  prizePool: string;
   shortDesc: string;
   fullDescription: string;
   rules: string[];
@@ -111,15 +110,15 @@ export const SYMPOSIUM_CONFIG = {
     {
       id: 'track-01',
       code: 'SECTOR 01  HAWKINS LAB',
-      name: 'TECHNICAL & PREDICTIVE ANALYTICS',
+      name: 'TECHNICAL ',
       artifact: 'CRT TERMINAL',
       description:
         'Buildathon , Bug extermination,  forensic investigations, prompt-driven UI design, and academic research defense.',
     },
     {
       id: 'track-02',
-      code: 'SECTOR 02  HELLFIRE & SCOOPS TROOP',
-      name: 'NON-TECHNICAL & TACTICAL ARENAS',
+      code: 'SECTOR 02  HELLFIRE CLUB',
+      name: 'NON-TECHNICAL',
       artifact: 'D20 POLYHEDRAL DIE',
       description:
         'Mystery campus treasure trails, 80s Surfer Boy ad pitches, high-stakes coder draft auctions, corporate walkouts.',
@@ -136,7 +135,6 @@ export const SYMPOSIUM_CONFIG = {
       timing: '10:30 AM – 3:45 PM',
       venue: 'PG Lab,1st Floor,PG Block',
       teamSize: '3 – 4 Operatives',
-      prizePool: 'Winner & Runner-Up Shields + Certificates of Appreciation',
       shortDesc:
         '4-hour non-stop data buildathon with real-world problems, AI challenges.',
       fullDescription:
@@ -162,7 +160,6 @@ export const SYMPOSIUM_CONFIG = {
       timing: '10:30 AM – 01:00 PM',
       venue: 'Classroom 305, 3rd Floor, Admin Block',
       teamSize: '1-2 Operatives',
-      prizePool: 'Winner & Runner-Up Shields + Certificates of Appreciation',
       shortDesc:
         'Defense of selected research papers before the Hawkins Research Directorate.',
       fullDescription:
@@ -190,7 +187,6 @@ export const SYMPOSIUM_CONFIG = {
       timing: '10:30 AM – 01:00 PM',
       venue: 'Lab 09,3rd Floor,Admin Block',
       teamSize: '1 – 2 Operatives',
-      prizePool: 'Winner & Runner-Up Shields + Certificates of Appreciation',
       shortDesc:
   'Spot syntax, logic, and runtime bugs across SQL and Python to rescue Hawkins Lab scripts.',
       fullDescription:
@@ -218,7 +214,6 @@ export const SYMPOSIUM_CONFIG = {
       timing: '10:30 AM – 01:00 PM',
       venue: 'Multipurpose Auditorium',
       teamSize: '1 – 2 Operatives',
-      prizePool: 'Winner & Runner-Up Shields + Certificates of Appreciation',
       shortDesc:
         'Solve the Hawkins police murder mystery using data visuals.',
       fullDescription:
@@ -245,7 +240,6 @@ export const SYMPOSIUM_CONFIG = {
     "timing": "10:30 AM – 01:00 PM",
     "venue": "CS Lab 3, CS Block",
     "teamSize": "1 – 2 Operatives",
-    "prizePool": "Winner & Runner-Up Shields + Certificates of Appreciation",
     "shortDesc": "Step into the Upside Down of generative AI—an image recreation challenge where participants decode a hidden reference image and craft original prompts to reconstruct it as accurately as possible.",
     "fullDescription": "Prompts and images must be created entirely during the event; pre-made or previouslygenerated images are strictly prohibited. Copying prompts from others, taking outside assistance, or using unauthorised tools will lead to immediate disqualification.",
     "rules": [
@@ -270,7 +264,6 @@ export const SYMPOSIUM_CONFIG = {
     "timing": "10:30 AM – 03:45 PM",
     "venue": "Classroom: 304, 3rd Floor, Admin Block",
     "teamSize": "2 Operatives",
-    "prizePool": "Winner & Runner-Up Shields + Certificates of Appreciation",
     "shortDesc": "Ace the IPL trivia prelims and manage a ₹100 Crore virtual purse to build a 12-player squad.",
     "fullDescription": "Compete in a two-round IPL auction challenge starting with a 25-minute IPL history and statistics quiz (2008–2026). The top 8 teams advance to a live auction with a hidden IPL franchise identity and a ₹100 Crore virtual purse to assemble a mandatory 12-player squad under strict role and overseas limits.",
     "rules": [
@@ -280,7 +273,7 @@ export const SYMPOSIUM_CONFIG = {
     ],
     "coordinators": [
       { "name": "Bhuvaneshwaran", "phone": "+916374239010", "telUri": "tel:+916374239010" },
-      { "name": "Sri Ram", "phone": "+916383005337", "telUri": "tel:+916383005337" }
+      { "name": "Sriram", "phone": "+916383005337", "telUri": "tel:+916383005337" }
     ],
     "registrationUrl": "#register-pass"
   },
@@ -294,7 +287,6 @@ export const SYMPOSIUM_CONFIG = {
     "timing": "01:45 PM – 04:00 PM",
     "venue": "Classroom 304, 3rd Floor, Admin Block",
     "teamSize": "1 – 4 Operatives",
-    "prizePool": "Winner & Runner-Up Shields + Certificates of Appreciation",
     "shortDesc": "Command the stage in a corporate style walk and freeze-frame scenario challenge.",
     "fullDescription": "Showcase executive presence across two rounds: a corporate style walk focused on poise, confidence, and group synchronization, followed by Walk, Freeze & Perform, where participants act out a spontaneous corporate scenario through gestures and expressions and freeze when the music stops.",
     "rules": [
@@ -319,7 +311,6 @@ export const SYMPOSIUM_CONFIG = {
     "timing": "01:45 PM – 04:00 PM",
     "venue": "Multipurpose Auditorium",
     "teamSize": "5-6 Operatives",
-    "prizePool": "Winner & Runner-Up Shields + Certificates of Appreciation",
     "shortDesc": "Deliver a Hawkins-style viral ad campaign with quick thinking and stage flair.",
     "fullDescription": "Step up in teams of 5–6 for a lively 80s-inspired Ad-Zap challenge. Detailed round structure, preparation time, and performance guidelines will be updated shortly and announced by the event heads.",
     "rules": [
@@ -345,7 +336,6 @@ export const SYMPOSIUM_CONFIG = {
     "timing": "11:45 PM – 04:00 PM",
     "venue": "Class ",
     "teamSize": "3 – 4 Operatives",
-    "prizePool": "Winner & Runner-Up Shields + Certificates of Appreciation",
     "shortDesc": "Clear the GK and aptitude prelims, then race through sequential campus clues to find the final treasure.",
     "fullDescription": "Teams of 3–4 first take an Aptitude & GK preliminary screening round. Top-scoring teams advance to the Campus Clue Hunt, decoding clues in strict sequential order and completing checkpoint tasks within the time limit to reach the final treasure.",
     "rules": [
