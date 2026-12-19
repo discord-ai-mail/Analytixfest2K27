@@ -57,7 +57,7 @@ export const EventCaseFileModal: React.FC<EventModalProps> = ({
           </div>
           <div className="p-3 bg-[#12161F] border border-white/10">
             <div className="text-[#8A8D93] flex items-center gap-1 text-[10px]">
-              <Trophy className="w-3 h-3 text-[#00F0FF]" /> BOUNTY POOL
+              <Trophy className="w-3 h-3 text-[#00F0FF]" /> Prize
             </div>
             <div className="text-[#00F0FF] font-bold mt-1">{event.prizePool}</div>
           </div>
@@ -68,7 +68,7 @@ export const EventCaseFileModal: React.FC<EventModalProps> = ({
 
           <div>
             <h4 className="font-mono text-xs tracking-widest text-[#E71D36] uppercase mb-2">
-              DIRECTIVES & OPERATIONAL RULES:
+              OPERATIONAL RULES:
             </h4>
             <ul className="space-y-2 font-mono text-xs text-[#8A8D93]">
               {event.rules.map((r, i) => (
@@ -153,7 +153,7 @@ export const RulebookModal: React.FC<{ open: boolean; onClose: () => void }> = (
           <div className="flex items-center gap-2">
             <ShieldCheck className="w-5 h-5 text-[#00F0FF]" />
             <h3 className="font-mono text-sm sm:text-base font-bold tracking-widest text-[#00F0FF]">
-              AF2K27 MASTER SYMPOSIUM DIRECTIVES & RULEBOOK
+              AF2K27 RULEBOOK
             </h3>
           </div>
           <button onClick={onClose} className="p-1.5 border border-white/20 hover:border-[#E71D36]">
@@ -182,7 +182,7 @@ export const RulebookModal: React.FC<{ open: boolean; onClose: () => void }> = (
             className="px-5 py-2.5 bg-[#00F0FF] text-black font-mono text-xs font-bold tracking-widest flex items-center gap-2 hover:bg-white transition-colors"
           >
             <Download className="w-4 h-4" />
-            <span>DOWNLOAD COMPLETE DOSSIER (.TXT)</span>
+            <span>DOWNLOAD FULL DOSSIER</span>
           </button>
         </div>
       </div>
