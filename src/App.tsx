@@ -1397,9 +1397,7 @@ if (eventComboError) {
                 >
                   <div className="flex items-center justify-between font-mono text-xs text-[#00F0FF] mb-3">
                     <span>{track.code}</span>
-                    <span className="px-2 py-0.5 border border-[#00F0FF]/40 text-[10px]">
-                      3D RELIC: {track.artifact}
-                    </span>
+                   
                   </div>
                   <h3 className="font-display text-2xl sm:text-3xl font-bold text-[#EBE6DC] mb-3">
                     {track.name}
