@@ -26,6 +26,7 @@ import { scrollState } from './store/scrollStore';
 import { soundEngine } from './utils/soundEngine';
 import { AdminLogsModal } from './components/ui/AdminLogsModal';
 import { QRCodeSVG } from 'qrcode.react';
+import { EventHeadDashboardModal } from './components/ui/EventHeadDashboardModal';
 
 function validateFullCollegeName(name: string): string | null {
   const trimmed = name.trim();
@@ -349,6 +350,7 @@ export function App() {
   const [currentPass, setCurrentPass] = useState<RegistrationRecord | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [adminLogsOpen, setAdminLogsOpen] = useState(false);
+  const [evalDashboardOpen, setEvalDashboardOpen] = useState(false);
   const [registrationPopupOpen, setRegistrationPopupOpen] = useState(false);
   const [upiRefId, setUpiRefId] = useState('');
   const [savingProof, setSavingProof] = useState(false);
@@ -2212,6 +2214,21 @@ if (eventComboError) {
     </div>
     
   );
+{(role === 'ADMIN' || (role as string) === 'EVENT_HEAD') && (
+  <>
+    <button
+      type="button"
+      onClick={() => setEvalDashboardOpen(true)}
+      className="fixed bottom-5 left-5 z-[80] px-4 py-2 border border-[#00F0FF]/60 bg-[#0A101A]/90 text-[#00F0FF] font-mono text-[10px] font-bold tracking-widest uppercase hover:bg-[#00F0FF] hover:text-black transition-colors print-hide"
+    >
+      SCORING DASHBOARD
+    </button>
+    <EventHeadDashboardModal
+      open={evalDashboardOpen}
+      onClose={() => setEvalDashboardOpen(false)}
+    />
+  </>
+)}
 }
 
 export default App;
