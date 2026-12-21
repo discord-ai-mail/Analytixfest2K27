@@ -2210,25 +2210,23 @@ if (eventComboError) {
           open={adminLogsOpen}
           onClose={() => setAdminLogsOpen(false)}
         />
-      {(role === 'ADMIN' || (role as string) === 'EVENT_HEAD') && (
-  <>
-    <button
-      type="button"
-      onClick={() => setEvalDashboardOpen(true)}
-      className="fixed bottom-5 left-5 z-[80] px-4 py-2 border border-[#00F0FF]/60 bg-[#0A101A]/90 text-[#00F0FF] font-mono text-[10px] font-bold tracking-widest uppercase hover:bg-[#00F0FF] hover:text-black transition-colors print-hide"
-    >
-      SCORING DASHBOARD
-    </button>
-    <EventHeadDashboardModal
-      open={evalDashboardOpen}
-      onClose={() => setEvalDashboardOpen(false)}
-    />
-  </>
-)}
-
       )}
-    </div>
-    
+      {(role === 'ADMIN' || (role as string) === 'EVENT_HEAD') && (
+        <>
+          <button
+            type="button"
+            onClick={() => setEvalDashboardOpen(true)}
+            className="fixed bottom-5 left-5 z-[80] px-4 py-2 border border-[#00F0FF]/60 bg-[#0A101A]/90 text-[#00F0FF] font-mono text-[10px] font-bold tracking-widest uppercase hover:bg-[#00F0FF] hover:text-black transition-colors print-hide"
+          >
+            SCORING DASHBOARD
+          </button>
+          <EventHeadDashboardModal
+            open={evalDashboardOpen}
+            onClose={() => setEvalDashboardOpen(false)}
+          />
+        </>
+      )}
+    </div>    
   );
 }
 
