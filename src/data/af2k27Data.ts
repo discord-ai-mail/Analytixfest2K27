@@ -437,6 +437,16 @@ export const SYMPOSIUM_CONFIG = {
         email: 'analytixfest2k@gmail.com',
         mailtoUri: 'mailto:analytixfest2k@gmail.com?subject=Inquiry%20for%20Dr.%20R.%20Jemima%20Priyadarsini%20-%20AnalytixFest%202K27',
       },
+{
+        name: 'Dr. C. Linda Hepsibha',
+        role: 'Staff Coordinator',
+        secondaryRole: 'Assistant Professor',
+        dept: 'PG Department of Data Science',
+        partyRole: 'Murray Bauman / Signal Ops',
+        avatar: 'Murray',
+        email: 'analytixfest2k@gmail.com',
+        mailtoUri: 'mailto:analytixfest2k@gmail.com?subject=Inquiry%20for%20Dr.%20C.%20Linda%20Hepsibha%20-%20AnalytixFest%202K27',
+      },
       {
         name: 'Dr. A. Selin Vironicka',
         role: 'Association Incharge',
@@ -447,16 +457,7 @@ export const SYMPOSIUM_CONFIG = {
         email: 'analytixfest2k@gmail.com',
         mailtoUri: 'mailto:analytixfest2k@gmail.com?subject=Inquiry%20for%20Dr.%20A.%20Selin%20Vironicka%20-%20AnalytixFest%202K27',
       },
-      {
-        name: 'Dr. C. Linda Hepsibha',
-        role: 'Staff Coordinator',
-        secondaryRole: 'Assistant Professor',
-        dept: 'PG Department of Data Science',
-        partyRole: 'Murray Bauman / Signal Ops',
-        avatar: 'Murray',
-        email: 'analytixfest2k@gmail.com',
-        mailtoUri: 'mailto:analytixfest2k@gmail.com?subject=Inquiry%20for%20Dr.%20C.%20Linda%20Hepsibha%20-%20AnalytixFest%202K27',
-      },
+      
     ] as FacultyConvener[],
 
     studentSecretaries: [
