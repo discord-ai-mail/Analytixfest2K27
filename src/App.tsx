@@ -2210,11 +2210,7 @@ if (eventComboError) {
           open={adminLogsOpen}
           onClose={() => setAdminLogsOpen(false)}
         />
-      )}
-    </div>
-    
-  );
-{(role === 'ADMIN' || (role as string) === 'EVENT_HEAD') && (
+      {(role === 'ADMIN' || (role as string) === 'EVENT_HEAD') && (
   <>
     <button
       type="button"
@@ -2229,6 +2225,11 @@ if (eventComboError) {
     />
   </>
 )}
+
+      )}
+    </div>
+    
+  );
 }
 
 export default App;
