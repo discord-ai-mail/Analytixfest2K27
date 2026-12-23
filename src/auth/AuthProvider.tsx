@@ -10,7 +10,7 @@ import {
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 
-export type AppRole = 'ADMIN' | 'PARTICIPANT';
+export type AppRole = 'ADMIN' | 'PARTICIPANT' | 'EVENT_HEAD';
 
 interface AuthContextValue {
   user: User | null;
