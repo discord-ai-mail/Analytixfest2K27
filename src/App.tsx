@@ -28,6 +28,7 @@ import { AdminLogsModal } from './components/ui/AdminLogsModal';
 import { QRCodeSVG } from 'qrcode.react';
 import { EventHeadDashboardModal } from './components/ui/EventHeadDashboardModal';
 import { ParticipantDashboardModal } from './components/ui/ParticipantDashboardModal';
+import { AdminDeskConsoleModal } from './components/ui/AdminDeskConsoleModal';
 
 function validateFullCollegeName(name: string): string | null {
   const trimmed = name.trim();
@@ -351,6 +352,7 @@ export function App() {
   const [currentPass, setCurrentPass] = useState<RegistrationRecord | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [adminLogsOpen, setAdminLogsOpen] = useState(false);
+  const [deskConsoleOpen, setDeskConsoleOpen] = useState(false);
   const [evalDashboardOpen, setEvalDashboardOpen] = useState(false);
   const [participantDashboardOpen, setParticipantDashboardOpen] = useState(false);
   const [registrationPopupOpen, setRegistrationPopupOpen] = useState(false);
@@ -2212,6 +2214,25 @@ if (eventComboError) {
           open={adminLogsOpen}
           onClose={() => setAdminLogsOpen(false)}
         />
+      )}
+      {role === 'ADMIN' && (
+        <>
+          <AdminLogsModal
+            open={adminLogsOpen}
+            onClose={() => setAdminLogsOpen(false)}
+          />
+          <button
+            type="button"
+            onClick={() => setDeskConsoleOpen(true)}
+            className="fixed bottom-16 left-5 z-[80] px-4 py-2 border border-emerald-400/60 bg-[#0A101A]/90 text-emerald-300 font-mono text-[10px] font-bold tracking-widest uppercase hover:bg-emerald-400 hover:text-black transition-colors print-hide"
+          >
+            ON-SPOT & SHEETS DESK
+          </button>
+          <AdminDeskConsoleModal
+            open={deskConsoleOpen}
+            onClose={() => setDeskConsoleOpen(false)}
+          />
+        </>
       )}
       {(role === 'ADMIN' || (role as string) === 'EVENT_HEAD') && (
         <>
