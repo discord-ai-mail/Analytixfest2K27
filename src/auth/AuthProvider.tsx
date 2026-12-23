@@ -37,6 +37,7 @@ async function readRole(userId: string): Promise<AppRole | null> {
   setRole(data.role);
 } else {
   setRole(null);
+ }
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
