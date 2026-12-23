@@ -33,11 +33,15 @@ async function readRole(userId: string): Promise<AppRole | null> {
     .maybeSingle();
 
   if (error) throw error;
- if (data?.role === 'ADMIN' || data?.role === 'PARTICIPANT' || data?.role === 'EVENT_HEAD') {
-  setRole(data.role);
-} else {
-  setRole(null);
- }
+  if (
+    data?.role === 'ADMIN' ||
+    data?.role === 'PARTICIPANT' ||
+    data?.role === 'EVENT_HEAD'
+  ) {
+    return data.role;
+  }
+  return null;
+}
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
