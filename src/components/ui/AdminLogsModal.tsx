@@ -184,28 +184,32 @@ const nonVegCount = allParticipants.filter((p) => p.food_preference === 'NON_VEG
     }
   }, []);
 
-  useEffect(() => {
-    if (!open) return;
-    void fetchLiveLogs();
+useEffect(() => {
+  if (!open) return;
 
-    const channel = supabase
-      .channel('af2k27-admin-live-logs')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, () => {
-        void fetchLiveLogs();
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'registrations' }, () => {
-        void fetchLiveLogs();
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'payments' }, () => {
-        void fetchLiveLogs();
-      })
-      .subscribe();
-    
+  // Unique channel name prevents reusing an already-subscribed channel
+  const channel = supabase
+    .channel(`af2k27-admin-live-logs-${Date.now()}`)
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'registrations' },
+      () => {
+        void fetchLogs(); // keep your existing reload function name here
+      }
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'payments' },
+      () => {
+        void fetchLogs();
+      }
+    )
+    .subscribe();
 
-    return () => {
-      void supabase.removeChannel(channel);
-    };
-  }, [open, fetchLiveLogs]);
+  return () => {
+    void supabase.removeChannel(channel);
+  };
+}, [open]);
 
  const review = async (payment: NonNullable<RegistrationLogRow['payment']>) => {
   const markingPaid = payment.status !== 'PAID';
