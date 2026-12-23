@@ -1,0 +1,270 @@
+import React, { useEffect, useState } from 'react';
+import { supabase } from '../../lib/supabase';
+import { SYMPOSIUM_CONFIG } from '../../data/af2k27Data';
+
+interface ParticipantDashboardModalProps {
+  open: boolean;
+  onClose: () => void;
+}
+
+interface ParticipantItem {
+  full_name: string;
+  email: string;
+  phone?: string;
+}
+
+interface EventCardData {
+  eventId: string;
+  title: string;
+  category: string;
+  timing: string;
+  venue: string;
+  roundStatus: string;
+}
+
+interface RegistrationCard {
+  id: string;
+  passCode: string;
+  college: string;
+  department: string;
+  amount: number;
+  paymentStatus: string;
+  participants: ParticipantItem[];
+  events: EventCardData[];
+}
+
+function maskFinalResult(status?: string | null): string {
+  if (!status) return 'REGISTERED';
+  if (status === 'WINNER' || status === 'RUNNER_UP') {
+    return 'FINALIST (RESULT HELD)';
+  }
+  return status;
+}
+
+export const ParticipantDashboardModal: React.FC<ParticipantDashboardModalProps> = ({
+  open,
+  onClose,
+}) => {
+  const [cards, setCards] = useState<RegistrationCard[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+
+    const loadMyDashboard = async () => {
+      setLoading(true);
+      setErrorMsg(null);
+
+      const { data: userData } = await supabase.auth.getUser();
+      if (!userData.user) {
+        if (active) {
+          setErrorMsg('Please sign in to view your dashboard.');
+          setLoading(false);
+        }
+        return;
+      }
+
+      const { data: regs, error: regError } = await supabase
+        .from('registrations')
+        .select(`
+          id,
+          registration_code,
+          college_name,
+          department_name,
+          amount,
+          event_entries ( event_id ),
+          registration_participants ( full_name, email, phone ),
+          payments ( status )
+        `)
+        .eq('created_by', userData.user.id)
+        .order('created_at', { ascending: false });
+
+      if (regError) {
+        if (active) {
+          setErrorMsg(`Could not load registrations: ${regError.message}`);
+          setLoading(false);
+        }
+        return;
+      }
+
+      const regIds = (regs ?? []).map((r) => r.id);
+      let evalMap = new Map<string, string>();
+
+      if (regIds.length > 0) {
+        const { data: evals } = await supabase
+          .from('event_evaluations')
+          .select('registration_id, event_id, round_status')
+          .in('registration_id', regIds);
+
+        for (const ev of evals ?? []) {
+          evalMap.set(`${ev.registration_id}:${ev.event_id}`, ev.round_status);
+        }
+      }
+
+      const mapped: RegistrationCard[] = (regs ?? []).map((r: any) => {
+        const people: ParticipantItem[] = r.registration_participants ?? [];
+        const events: EventCardData[] = (r.event_entries ?? []).map((ee: any) => {
+          const meta = SYMPOSIUM_CONFIG.events.find((e) => e.id === ee.event_id);
+          const rawStatus = evalMap.get(`${r.id}:${ee.event_id}`);
+          return {
+            eventId: ee.event_id,
+            title: meta?.title ?? ee.event_id,
+            category: meta?.category ?? 'EVENT',
+            timing: meta?.timing ?? 'TBA',
+            venue: meta?.venue ?? 'TBA',
+            roundStatus: maskFinalResult(rawStatus),
+          };
+        });
+
+        return {
+          id: r.id,
+          passCode: r.registration_code,
+          college: r.college_name,
+          department: r.department_name,
+          amount: Number(r.amount ?? 0),
+          paymentStatus: r.payments?.[0]?.status ?? 'PENDING',
+          participants: people,
+          events,
+        };
+      });
+
+      if (active) {
+        setCards(mapped);
+        setLoading(false);
+      }
+    };
+
+    void loadMyDashboard();
+    return () => {
+      active = false;
+    };
+  }, [open]);
+
+  if (!open) return null;
+
+  return (
+    <div className="print-hide fixed inset-0 z-[10000] flex items-center justify-center bg-black/85 backdrop-blur-sm p-3 sm:p-6">
+      <div className="w-full max-w-4xl max-h-[90vh] flex flex-col bg-[#0A101A] border border-[#00F0FF]/50 rounded-xl shadow-2xl overflow-hidden font-mono text-xs text-[#EEF2F7]">
+        {/* Header */}
+        <div className="flex items-center justify-between gap-3 px-5 py-4 bg-[#101927] border-b border-white/10">
+          <div>
+            <div className="text-[10px] tracking-[0.22em] text-[#00F0FF] uppercase font-bold">
+              PARTICIPANT PORTAL
+            </div>
+            <h2 className="font-display text-lg font-black text-white">
+              My Registrations & Team Status
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-3 py-2 border border-[#E71D36]/60 text-[#E71D36] hover:bg-[#E71D36] hover:text-white rounded font-bold transition-colors"
+          >
+            CLOSE
+          </button>
+        </div>
+
+        {/* Body */}
+        <div className="flex-1 overflow-auto p-4 sm:p-5 space-y-4">
+          {loading ? (
+            <div className="text-center py-12 text-[#9AA5B4]">
+              Loading your registrations...
+            </div>
+          ) : errorMsg ? (
+            <div className="text-center py-8 text-amber-300">{errorMsg}</div>
+          ) : cards.length === 0 ? (
+            <div className="text-center py-12 text-[#9AA5B4]">
+              No registrations found under this account yet.
+            </div>
+          ) : (
+            cards.map((card) => (
+              <div
+                key={card.id}
+                className="bg-[#101927] border border-white/10 rounded-xl p-4 space-y-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+                  <div>
+                    <div className="text-[10px] uppercase text-[#9AA5B4]">
+                      Pass ID
+                    </div>
+                    <div className="text-base font-black text-[#00F0FF]">
+                      {card.passCode}
+                    </div>
+                    <div className="text-[11px] text-[#CBD5E1]">
+                      {card.college} · {card.department}
+                    </div>
+                  </div>
+                  <div className="text-right space-y-1">
+                    <span
+                      className={`inline-block px-2.5 py-0.5 rounded text-[10px] font-bold ${
+                        card.paymentStatus === 'PAID'
+                          ? 'bg-emerald-500/20 text-emerald-300'
+                          : 'bg-amber-500/20 text-amber-300'
+                      }`}
+                    >
+                      {card.paymentStatus}
+                    </span>
+                    <div className="text-[11px] text-[#9AA5B4]">
+                      Fee: ₹{card.amount} ·{' '}
+                      {card.participants.length > 1 ? 'TEAM' : 'INDIVIDUAL'}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Members */}
+                <div>
+                  <div className="text-[10px] uppercase text-[#9AA5B4] mb-1.5">
+                    Participant{card.participants.length > 1 ? 's' : ''} (
+                    {card.participants.length})
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {card.participants.map((p, idx) => (
+                      <div
+                        key={`${card.id}-p-${idx}`}
+                        className="px-2.5 py-1 bg-[#0A101A] border border-white/10 rounded text-[11px]"
+                      >
+                        <span className="text-white font-bold">{p.full_name}</span>
+                        {p.email ? (
+                          <span className="text-[#9AA5B4]"> · {p.email}</span>
+                        ) : null}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Events & Status (no WINNER / RUNNER_UP exposed) */}
+                <div>
+                  <div className="text-[10px] uppercase text-[#9AA5B4] mb-1.5">
+                    Registered Events & Progress
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {card.events.map((ev) => (
+                      <div
+                        key={`${card.id}-${ev.eventId}`}
+                        className="p-3 bg-[#0A101A] border border-white/10 rounded-lg flex items-center justify-between gap-2"
+                      >
+                        <div>
+                          <div className="text-white font-bold text-xs">
+                            {ev.title}
+                          </div>
+                          <div className="text-[10px] text-[#9AA5B4]">
+                            {ev.timing} · {ev.venue}
+                          </div>
+                        </div>
+                        <span className="px-2 py-0.5 rounded bg-white/10 text-[#00F0FF] text-[10px] font-bold whitespace-nowrap">
+                          {ev.roundStatus}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
