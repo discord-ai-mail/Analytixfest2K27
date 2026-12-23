@@ -2209,13 +2209,7 @@ if (eventComboError) {
   </div>
 )}
       
-      {role === 'ADMIN' && (
-        <AdminLogsModal
-          open={adminLogsOpen}
-          onClose={() => setAdminLogsOpen(false)}
-        />
-      )}
-      {role === 'ADMIN' && (
+     {role === 'ADMIN' && (
         <>
           <AdminLogsModal
             open={adminLogsOpen}
@@ -2264,7 +2258,7 @@ if (eventComboError) {
           />
         </>
       )}
-    </div>    
+    </div>
   );
 }
 
