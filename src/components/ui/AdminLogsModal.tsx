@@ -184,25 +184,22 @@ const nonVegCount = allParticipants.filter((p) => p.food_preference === 'NON_VEG
     }
   }, []);
 
+const [reloadTick, setReloadTick] = useState(0);
+
 useEffect(() => {
   if (!open) return;
 
-  // Unique channel name prevents reusing an already-subscribed channel
   const channel = supabase
     .channel(`af2k27-admin-live-logs-${Date.now()}`)
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'registrations' },
-      () => {
-        void fetchLogs(); // keep your existing reload function name here
-      }
+      () => setReloadTick((n) => n + 1)
     )
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'payments' },
-      () => {
-        void fetchLogs();
-      }
+      () => setReloadTick((n) => n + 1)
     )
     .subscribe();
 
@@ -210,7 +207,7 @@ useEffect(() => {
     void supabase.removeChannel(channel);
   };
 }, [open]);
-
+  
  const review = async (payment: NonNullable<RegistrationLogRow['payment']>) => {
   const markingPaid = payment.status !== 'PAID';
   const next = markingPaid
