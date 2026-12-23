@@ -39,9 +39,68 @@ export const EventHeadDashboardModal: React.FC<EventHeadDashboardModalProps> = (
   const [loading, setLoading] = useState(false);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [allowedEventIds, setAllowedEventIds] = useState<string[] | null>(null);
+  const [scopeLoaded, setScopeLoaded] = useState(false);
 
   useEffect(() => {
     if (!open) return;
+    let active = true;
+    setScopeLoaded(false);
+
+    const loadScope = async () => {
+      const { data: userData } = await supabase.auth.getUser();
+      if (!userData.user) {
+        if (active) setScopeLoaded(true);
+        return;
+      }
+
+      const { data: roleRow } = await supabase
+        .from('user_roles')
+        .select('role')
+        .eq('user_id', userData.user.id)
+        .maybeSingle();
+
+      if (roleRow?.role === 'ADMIN') {
+        if (active) {
+          setAllowedEventIds(null); // ADMIN sees all 9 events
+          setScopeLoaded(true);
+        }
+        return;
+      }
+
+      const { data: headRows } = await supabase
+        .from('event_heads')
+        .select('event_id')
+        .eq('user_id', userData.user.id);
+
+      const ids = (headRows ?? []).map((r) => r.event_id);
+      if (active) {
+        setAllowedEventIds(ids);
+        if (ids.length > 0 && !ids.includes(selectedEventId)) {
+          setSelectedEventId(ids[0]);
+        }
+        setScopeLoaded(true);
+      }
+    };
+
+    void loadScope();
+    return () => {
+      active = false;
+    };
+  }, [open]);
+
+  const visibleEvents = useMemo(() => {
+    if (allowedEventIds === null) return SYMPOSIUM_CONFIG.events;
+    return SYMPOSIUM_CONFIG.events.filter((ev) => allowedEventIds.includes(ev.id));
+  }, [allowedEventIds]);
+
+  useEffect(() => {
+    if (!open || !scopeLoaded) return;
+    if (allowedEventIds !== null && !allowedEventIds.includes(selectedEventId)) {
+      setRows([]);
+      return;
+    }
+
     let active = true;
 
     const fetchRoster = async () => {
@@ -122,7 +181,7 @@ export const EventHeadDashboardModal: React.FC<EventHeadDashboardModalProps> = (
     return () => {
       active = false;
     };
-  }, [open, selectedEventId]);
+  }, [open, selectedEventId, scopeLoaded, allowedEventIds]);
 
   const updateField = (
     registrationId: string,
@@ -193,9 +252,10 @@ export const EventHeadDashboardModal: React.FC<EventHeadDashboardModalProps> = (
             <select
               value={selectedEventId}
               onChange={(e) => setSelectedEventId(e.target.value)}
-              className="bg-[#0A101A] border border-white/20 px-3 py-2 rounded text-xs text-white focus:border-[#00F0FF] outline-none"
+              disabled={visibleEvents.length <= 1}
+              className="bg-[#0A101A] border border-white/20 px-3 py-2 rounded text-xs text-white focus:border-[#00F0FF] outline-none disabled:opacity-70"
             >
-              {SYMPOSIUM_CONFIG.events.map((ev) => (
+              {visibleEvents.map((ev) => (
                 <option key={ev.id} value={ev.id}>
                   {ev.title} ({ev.category})
                 </option>
@@ -229,9 +289,13 @@ export const EventHeadDashboardModal: React.FC<EventHeadDashboardModalProps> = (
 
         {/* Table Body */}
         <div className="flex-1 overflow-auto p-4">
-          {loading ? (
+          {!scopeLoaded || loading ? (
             <div className="text-center py-12 text-[#9AA5B4]">
               Loading registered participants...
+            </div>
+          ) : allowedEventIds !== null && allowedEventIds.length === 0 ? (
+            <div className="text-center py-12 text-amber-300">
+              No event is assigned to your account yet. Contact the admin.
             </div>
           ) : filteredRows.length === 0 ? (
             <div className="text-center py-12 text-[#9AA5B4]">
