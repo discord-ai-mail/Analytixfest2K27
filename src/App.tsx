@@ -27,6 +27,7 @@ import { soundEngine } from './utils/soundEngine';
 import { AdminLogsModal } from './components/ui/AdminLogsModal';
 import { QRCodeSVG } from 'qrcode.react';
 import { EventHeadDashboardModal } from './components/ui/EventHeadDashboardModal';
+import { ParticipantDashboardModal } from './components/ui/ParticipantDashboardModal';
 
 function validateFullCollegeName(name: string): string | null {
   const trimmed = name.trim();
@@ -351,6 +352,7 @@ export function App() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [adminLogsOpen, setAdminLogsOpen] = useState(false);
   const [evalDashboardOpen, setEvalDashboardOpen] = useState(false);
+  const [participantDashboardOpen, setParticipantDashboardOpen] = useState(false);
   const [registrationPopupOpen, setRegistrationPopupOpen] = useState(false);
   const [upiRefId, setUpiRefId] = useState('');
   const [savingProof, setSavingProof] = useState(false);
@@ -2223,6 +2225,21 @@ if (eventComboError) {
           <EventHeadDashboardModal
             open={evalDashboardOpen}
             onClose={() => setEvalDashboardOpen(false)}
+          />
+        </>
+      )}
+      {role === 'PARTICIPANT' && (
+        <>
+          <button
+            type="button"
+            onClick={() => setParticipantDashboardOpen(true)}
+            className="fixed bottom-5 left-5 z-[80] px-4 py-2 border border-[#00F0FF]/60 bg-[#0A101A]/90 text-[#00F0FF] font-mono text-[10px] font-bold tracking-widest uppercase hover:bg-[#00F0FF] hover:text-black transition-colors print-hide"
+          >
+            MY DASHBOARD
+          </button>
+          <ParticipantDashboardModal
+            open={participantDashboardOpen}
+            onClose={() => setParticipantDashboardOpen(false)}
           />
         </>
       )}
