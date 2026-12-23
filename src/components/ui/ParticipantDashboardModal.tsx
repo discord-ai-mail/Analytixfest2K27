@@ -73,10 +73,9 @@ export const ParticipantDashboardModal: React.FC<ParticipantDashboardModalProps>
           registration_code,
           college_name,
           department_name,
-          amount,
           event_entries ( event_id ),
           registration_participants ( full_name, email, phone ),
-          payments ( status )
+          payments ( status, amount )
         `)
         .eq('created_by', userData.user.id)
         .order('created_at', { ascending: false });
@@ -123,7 +122,7 @@ export const ParticipantDashboardModal: React.FC<ParticipantDashboardModalProps>
           passCode: r.registration_code,
           college: r.college_name,
           department: r.department_name,
-          amount: Number(r.amount ?? 0),
+          amount: Number(r.payments?.[0]?.amount ?? 0),
           paymentStatus: r.payments?.[0]?.status ?? 'PENDING',
           participants: people,
           events,
