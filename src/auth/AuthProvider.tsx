@@ -42,8 +42,6 @@ async function readRole(userId: string): Promise<AppRole | null> {
   }
   return null;
 }
-
-
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [role, setRole] = useState<AppRole | null>(null);
