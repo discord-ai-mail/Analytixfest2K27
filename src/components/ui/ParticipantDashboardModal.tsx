@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import { SYMPOSIUM_CONFIG } from '../../data/af2k27Data';
 
@@ -19,7 +19,9 @@ interface EventCardData {
   category: string;
   timing: string;
   venue: string;
+  rawStatus: string;
   roundStatus: string;
+  isResultsReleased: boolean;
 }
 
 interface RegistrationCard {
@@ -33,12 +35,50 @@ interface RegistrationCard {
   events: EventCardData[];
 }
 
-function maskFinalResult(status?: string | null): string {
-  if (!status) return 'REGISTERED';
-  if (status === 'WINNER' || status === 'RUNNER_UP') {
-    return 'FINALIST (RESULT HELD)';
+// Test release time: Today (Dec 24, 2026) at 15:40 IST.
+// Change this ISO string (or move to VITE_RESULTS_RELEASE_AT) to re-test the locked state.
+const RESULTS_RELEASE_AT_MS = Date.parse('2026-12-24T15:40:00+05:30');
+const POLL_INTERVAL_MS = 500;
+
+function getStatusBadgeStyle(status: string): string {
+  switch (status) {
+    case 'WINNER':
+      return 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/50';
+    case 'RUNNER_UP':
+      return 'bg-teal-500/20 text-teal-300 border border-teal-400/50';
+    case 'FINALIST':
+      return 'bg-orange-500/20 text-orange-300 border border-orange-400/50';
+    case 'SHORTLISTED':
+      return 'bg-yellow-500/20 text-yellow-300 border border-yellow-400/50';
+    case 'ELIMINATED':
+      return 'bg-red-500/20 text-red-300 border border-red-400/50';
+    case 'REGISTERED':
+    default:
+      return 'bg-blue-500/20 text-blue-300 border border-blue-400/50';
   }
-  return status;
+}
+
+function resolveParticipantStatus(
+  rawStatus: string | undefined,
+  nowMs: number
+): { displayStatus: string; badgeKey: string; isResultsReleased: boolean } {
+  const base = rawStatus || 'REGISTERED';
+  const isPodium = base === 'WINNER' || base === 'RUNNER_UP';
+  const released = Number.isNaN(RESULTS_RELEASE_AT_MS) ? false : nowMs >= RESULTS_RELEASE_AT_MS;
+
+  if (isPodium && !released) {
+    return {
+      displayStatus: 'FINALIST (RESULT HELD)',
+      badgeKey: 'FINALIST',
+      isResultsReleased: false,
+    };
+  }
+
+  return {
+    displayStatus: base,
+    badgeKey: base,
+    isResultsReleased: released,
+  };
 }
 
 export const ParticipantDashboardModal: React.FC<ParticipantDashboardModalProps> = ({
@@ -48,21 +88,22 @@ export const ParticipantDashboardModal: React.FC<ParticipantDashboardModalProps>
   const [cards, setCards] = useState<RegistrationCard[]>([]);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const inFlightRef = useRef(false);
+  const hasLoadedOnceRef = useRef(false);
 
-  useEffect(() => {
-    if (!open) return;
-    let active = true;
+  const loadMyDashboard = useCallback(async (isBackgroundPoll = false) => {
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
 
-    const loadMyDashboard = async () => {
+    if (!isBackgroundPoll && !hasLoadedOnceRef.current) {
       setLoading(true);
-      setErrorMsg(null);
+    }
 
+    try {
       const { data: userData } = await supabase.auth.getUser();
       if (!userData.user) {
-        if (active) {
-          setErrorMsg('Please sign in to view your dashboard.');
-          setLoading(false);
-        }
+        setErrorMsg('Please sign in to view your dashboard.');
+        setLoading(false);
         return;
       }
 
@@ -81,15 +122,13 @@ export const ParticipantDashboardModal: React.FC<ParticipantDashboardModalProps>
         .order('created_at', { ascending: false });
 
       if (regError) {
-        if (active) {
-          setErrorMsg(`Could not load registrations: ${regError.message}`);
-          setLoading(false);
-        }
+        setErrorMsg(`Could not load registrations: ${regError.message}`);
+        setLoading(false);
         return;
       }
 
       const regIds = (regs ?? []).map((r) => r.id);
-      let evalMap = new Map<string, string>();
+      const evalMap = new Map<string, string>();
 
       if (regIds.length > 0) {
         const { data: evals } = await supabase
@@ -102,18 +141,23 @@ export const ParticipantDashboardModal: React.FC<ParticipantDashboardModalProps>
         }
       }
 
+      const nowMs = Date.now();
       const mapped: RegistrationCard[] = (regs ?? []).map((r: any) => {
         const people: ParticipantItem[] = r.registration_participants ?? [];
         const events: EventCardData[] = (r.event_entries ?? []).map((ee: any) => {
           const meta = SYMPOSIUM_CONFIG.events.find((e) => e.id === ee.event_id);
-          const rawStatus = evalMap.get(`${r.id}:${ee.event_id}`);
+          const rawStatus = evalMap.get(`${r.id}:${ee.event_id}`) ?? 'REGISTERED';
+          const resolved = resolveParticipantStatus(rawStatus, nowMs);
+
           return {
             eventId: ee.event_id,
             title: meta?.title ?? ee.event_id,
             category: meta?.category ?? 'EVENT',
             timing: meta?.timing ?? 'TBA',
             venue: meta?.venue ?? 'TBA',
-            roundStatus: maskFinalResult(rawStatus),
+            rawStatus: resolved.badgeKey,
+            roundStatus: resolved.displayStatus,
+            isResultsReleased: resolved.isResultsReleased,
           };
         });
 
@@ -129,17 +173,27 @@ export const ParticipantDashboardModal: React.FC<ParticipantDashboardModalProps>
         };
       });
 
-      if (active) {
-        setCards(mapped);
-        setLoading(false);
-      }
-    };
+      setErrorMsg(null);
+      setCards(mapped);
+      hasLoadedOnceRef.current = true;
+    } finally {
+      inFlightRef.current = false;
+      setLoading(false);
+    }
+  }, []);
 
-    void loadMyDashboard();
+  useEffect(() => {
+    if (!open) return;
+
+    void loadMyDashboard(false);
+    const intervalId = window.setInterval(() => {
+      void loadMyDashboard(true);
+    }, POLL_INTERVAL_MS);
+
     return () => {
-      active = false;
+      window.clearInterval(intervalId);
     };
-  }, [open]);
+  }, [open, loadMyDashboard]);
 
   if (!open) return null;
 
@@ -150,7 +204,7 @@ export const ParticipantDashboardModal: React.FC<ParticipantDashboardModalProps>
         <div className="flex items-center justify-between gap-3 px-5 py-4 bg-[#101927] border-b border-white/10">
           <div>
             <div className="text-[10px] tracking-[0.22em] text-[#00F0FF] uppercase font-bold">
-              PARTICIPANT PORTAL
+              PARTICIPANT PORTAL · LIVE 0.5S SYNC
             </div>
             <h2 className="font-display text-lg font-black text-white">
               My Registrations & Team Status
@@ -233,7 +287,7 @@ export const ParticipantDashboardModal: React.FC<ParticipantDashboardModalProps>
                   </div>
                 </div>
 
-                {/* Events & Status (no WINNER / RUNNER_UP exposed) */}
+                {/* Events & Status */}
                 <div>
                   <div className="text-[10px] uppercase text-[#9AA5B4] mb-1.5">
                     Registered Events & Progress
@@ -252,7 +306,11 @@ export const ParticipantDashboardModal: React.FC<ParticipantDashboardModalProps>
                             {ev.timing} · {ev.venue}
                           </div>
                         </div>
-                        <span className="px-2 py-0.5 rounded bg-white/10 text-[#00F0FF] text-[10px] font-bold whitespace-nowrap">
+                        <span
+                          className={`px-2 py-0.5 rounded text-[10px] font-bold whitespace-nowrap ${getStatusBadgeStyle(
+                            ev.rawStatus
+                          )}`}
+                        >
                           {ev.roundStatus}
                         </span>
                       </div>
