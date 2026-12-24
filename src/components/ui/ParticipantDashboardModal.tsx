@@ -136,12 +136,14 @@ export const ParticipantDashboardModal: React.FC<ParticipantDashboardModalProps>
           .from('event_evaluations')
           .select('registration_id, event_id, round_status')
           .in('registration_id', regIds);
+      if (evalError) {
+          console.error('[AF2K27] event_evaluations read error:', evalError);
+        }
 
         for (const ev of evals ?? []) {
           evalMap.set(`${ev.registration_id}:${ev.event_id}`, ev.round_status);
         }
       }
-
       const nowMs = Date.now();
       const mapped: RegistrationCard[] = (regs ?? []).map((r: any) => {
         const people: ParticipantItem[] = r.registration_participants ?? [];
@@ -187,18 +189,6 @@ export const ParticipantDashboardModal: React.FC<ParticipantDashboardModalProps>
     if (!open) return;
 
     void loadMyDashboard(false);
-    const intervalId = window.setInterval(() => {
-      void loadMyDashboard(true);
-    }, POLL_INTERVAL_MS);
-    const { data: evals, error: evalError } = await supabase
-  .from('event_evaluations')
-  .select('registration_id, event_id, round_status')
-  .in('registration_id', regIds);
-
-if (evalError) {
-  console.error('[AF2K27] event_evaluations read error:', evalError);
-}
-
     return () => {
       window.clearInterval(intervalId);
     };
