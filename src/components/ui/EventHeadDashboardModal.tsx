@@ -9,8 +9,8 @@ interface EventHeadDashboardModalProps {
 
 type RoundStatus =
   | 'REGISTERED'
-  | 'SHORTLISTED'
-  | 'FINALIST'
+  | 'PRELIMS'
+  | 'MAINS'
   | 'WINNER'
   | 'RUNNER_UP'
   | 'ELIMINATED';
