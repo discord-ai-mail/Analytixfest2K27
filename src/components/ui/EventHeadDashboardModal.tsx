@@ -47,9 +47,9 @@ export const EventHeadDashboardModal: React.FC<EventHeadDashboardModalProps> = (
   const inFlightRef = useRef(false);
   const hasLoadedOnceRef = useRef(false);
   const dirtyIdsRef = useRef<Set<string>>(new Set());
-  const savedSnapshotRef = useRef>>(
-    new Map()
-  );
+  const savedSnapshotRef = useRef<
+    Map<string, Pick<RosterRow, 'score' | 'roundStatus' | 'remarks'>>
+  >(new Map());
 
   useEffect(() => {
     if (!open) return;
@@ -96,7 +96,7 @@ export const EventHeadDashboardModal: React.FC<EventHeadDashboardModalProps> = (
     return () => {
       active = false;
     };
-  }, [open]);
+  }, [open, selectedEventId]);
 
   const visibleEvents = useMemo(() => {
     if (allowedEventIds === null) return SYMPOSIUM_CONFIG.events;
