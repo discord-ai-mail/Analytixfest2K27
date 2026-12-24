@@ -39,14 +39,7 @@ interface RegistrationCard {
 // Change this ISO string (or move to VITE_RESULTS_RELEASE_AT) to re-test the locked state.
 const RESULTS_RELEASE_AT_MS = Date.parse('2026-12-24T15:45:00+05:30');
 const POLL_INTERVAL_MS = 500;
-const { data: evals, error: evalError } = await supabase
-  .from('event_evaluations')
-  .select('registration_id, event_id, round_status')
-  .in('registration_id', regIds);
 
-if (evalError) {
-  console.error('[AF2K27] event_evaluations read error:', evalError);
-}
 
 function getStatusBadgeStyle(status: string): string {
   switch (status) {
@@ -197,6 +190,14 @@ export const ParticipantDashboardModal: React.FC<ParticipantDashboardModalProps>
     const intervalId = window.setInterval(() => {
       void loadMyDashboard(true);
     }, POLL_INTERVAL_MS);
+    const { data: evals, error: evalError } = await supabase
+  .from('event_evaluations')
+  .select('registration_id, event_id, round_status')
+  .in('registration_id', regIds);
+
+if (evalError) {
+  console.error('[AF2K27] event_evaluations read error:', evalError);
+}
 
     return () => {
       window.clearInterval(intervalId);
