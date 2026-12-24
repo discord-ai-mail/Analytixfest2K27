@@ -37,7 +37,7 @@ interface RegistrationCard {
 
 // Test release time: Today (Dec 24, 2026) at 15:40 IST.
 // Change this ISO string (or move to VITE_RESULTS_RELEASE_AT) to re-test the locked state.
-const RESULTS_RELEASE_AT_MS = Date.parse('2026-12-24T15:45:00+05:30');
+const RESULTS_RELEASE_AT_MS = Date.parse('2027-01-19T16:45:00+05:30');
 const POLL_INTERVAL_MS = 500;
 
 
