@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import { SYMPOSIUM_CONFIG } from '../../data/af2k27Data';
 
@@ -27,6 +27,8 @@ interface RosterRow {
   remarks: string;
 }
 
+const POLL_INTERVAL_MS = 500;
+
 export const EventHeadDashboardModal: React.FC<EventHeadDashboardModalProps> = ({
   open,
   onClose,
@@ -41,6 +43,13 @@ export const EventHeadDashboardModal: React.FC<EventHeadDashboardModalProps> = (
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [allowedEventIds, setAllowedEventIds] = useState<string[] | null>(null);
   const [scopeLoaded, setScopeLoaded] = useState(false);
+
+  const inFlightRef = useRef(false);
+  const hasLoadedOnceRef = useRef(false);
+  const dirtyIdsRef = useRef<Set<string>>(new Set());
+  const savedSnapshotRef = useRef>>(
+    new Map()
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -94,100 +103,150 @@ export const EventHeadDashboardModal: React.FC<EventHeadDashboardModalProps> = (
     return SYMPOSIUM_CONFIG.events.filter((ev) => allowedEventIds.includes(ev.id));
   }, [allowedEventIds]);
 
-  useEffect(() => {
-    if (!open || !scopeLoaded) return;
-    if (allowedEventIds !== null && !allowedEventIds.includes(selectedEventId)) {
-      setRows([]);
-      return;
-    }
-
-    let active = true;
-
-    const fetchRoster = async () => {
-      setLoading(true);
-      setStatusMsg(null);
-
-      // 1. Fetch registrations linked to this event
-      const { data: entries, error: entriesError } = await supabase
-        .from('event_entries')
-        .select(`
-          registration_id,
-          registrations (
-            id,
-            registration_code,
-            college_name,
-            department_name,
-            registration_participants ( full_name ),
-            payments ( status )
-          )
-        `)
-        .eq('event_id', selectedEventId);
-
-      if (entriesError) {
-        if (active) {
-          setStatusMsg(`Load error: ${entriesError.message}`);
-          setLoading(false);
-        }
+  const fetchRoster = useCallback(
+    async (isBackgroundPoll = false) => {
+      if (!scopeLoaded) return;
+      if (allowedEventIds !== null && !allowedEventIds.includes(selectedEventId)) {
+        setRows([]);
         return;
       }
+      if (inFlightRef.current) return;
 
-      // 2. Fetch existing evaluations for this event
-      const { data: evals } = await supabase
-        .from('event_evaluations')
-        .select('registration_id, score, round_status, remarks')
-        .eq('event_id', selectedEventId);
+      inFlightRef.current = true;
+      if (!isBackgroundPoll && !hasLoadedOnceRef.current) {
+        setLoading(true);
+        setStatusMsg(null);
+      }
 
-      const evalMap = new Map(
-        (evals ?? []).map((ev) => [ev.registration_id, ev])
-      );
+      try {
+        // 1. Fetch registrations linked to this event
+        const { data: entries, error: entriesError } = await supabase
+          .from('event_entries')
+          .select(`
+            registration_id,
+            registrations (
+              id,
+              registration_code,
+              college_name,
+              department_name,
+              registration_participants ( full_name ),
+              payments ( status )
+            )
+          `)
+          .eq('event_id', selectedEventId);
 
-      const mapped: RosterRow[] = (entries ?? [])
-        .map((entry: any) => {
-          const reg = Array.isArray(entry.registrations)
-            ? entry.registrations[0]
-            : entry.registrations;
-          if (!reg) return null;
+        if (entriesError) {
+          if (!isBackgroundPoll) {
+            setStatusMsg(`Load error: ${entriesError.message}`);
+          }
+          return;
+        }
 
-          const saved = evalMap.get(reg.id);
-          const people = (reg.registration_participants ?? []).map(
-            (p: { full_name: string }) => p.full_name
-          );
-          const paymentStatus = reg.payments?.[0]?.status ?? 'PENDING';
+        // 2. Fetch existing evaluations for this event
+        const { data: evals } = await supabase
+          .from('event_evaluations')
+          .select('registration_id, score, round_status, remarks')
+          .eq('event_id', selectedEventId);
 
-          return {
-            registrationId: reg.id,
-            passCode: reg.registration_code,
-            college: reg.college_name,
-            department: reg.department_name,
-            paymentStatus,
-            participants: people,
-            score: Number(saved?.score ?? 0),
-            roundStatus: (saved?.round_status as RoundStatus) ?? 'REGISTERED',
-            remarks: saved?.remarks ?? '',
-          };
-        })
-        .filter((r): r is RosterRow => Boolean(r));
+        const evalMap = new Map(
+          (evals ?? []).map((ev) => [ev.registration_id, ev])
+        );
 
-      // Sort by score descending, then passCode
-      mapped.sort((a, b) => b.score - a.score || a.passCode.localeCompare(b.passCode));
+        const nextSnapshot = new Map<
+          string,
+          Pick<RosterRow, 'score' | 'roundStatus' | 'remarks'>
+        >();
 
-      if (active) {
-        setRows(mapped);
+        const mapped: RosterRow[] = (entries ?? [])
+          .map((entry: any) => {
+            const reg = Array.isArray(entry.registrations)
+              ? entry.registrations[0]
+              : entry.registrations;
+            if (!reg) return null;
+
+            const saved = evalMap.get(reg.id);
+            const people = (reg.registration_participants ?? []).map(
+              (p: { full_name: string }) => p.full_name
+            );
+            const paymentStatus = reg.payments?.[0]?.status ?? 'PENDING';
+
+            const serverEval = {
+              score: Number(saved?.score ?? 0),
+              roundStatus: (saved?.round_status as RoundStatus) ?? 'REGISTERED',
+              remarks: saved?.remarks ?? '',
+            };
+            nextSnapshot.set(reg.id, serverEval);
+
+            return {
+              registrationId: reg.id,
+              passCode: reg.registration_code,
+              college: reg.college_name,
+              department: reg.department_name,
+              paymentStatus,
+              participants: people,
+              ...serverEval,
+            };
+          })
+          .filter((r): r is RosterRow => Boolean(r));
+
+        savedSnapshotRef.current = nextSnapshot;
+
+        setRows((prevRows) => {
+          if (!isBackgroundPoll || prevRows.length === 0) {
+            return [...mapped].sort(
+              (a, b) => b.score - a.score || a.passCode.localeCompare(b.passCode)
+            );
+          }
+
+          const prevById = new Map(prevRows.map((r) => [r.registrationId, r]));
+          const merged = mapped.map((serverRow) => {
+            const localRow = prevById.get(serverRow.registrationId);
+            if (!localRow || !dirtyIdsRef.current.has(serverRow.registrationId)) {
+              return serverRow;
+            }
+            return {
+              ...serverRow,
+              score: localRow.score,
+              roundStatus: localRow.roundStatus,
+              remarks: localRow.remarks,
+            };
+          });
+
+          merged.sort((a, b) => b.score - a.score || a.passCode.localeCompare(b.passCode));
+          return merged;
+        });
+
+        hasLoadedOnceRef.current = true;
+      } finally {
+        inFlightRef.current = false;
         setLoading(false);
       }
-    };
+    },
+    [selectedEventId, scopeLoaded, allowedEventIds]
+  );
 
-    void fetchRoster();
+  useEffect(() => {
+    if (!open || !scopeLoaded) return;
+
+    hasLoadedOnceRef.current = false;
+    dirtyIdsRef.current.clear();
+
+    void fetchRoster(false);
+    const intervalId = window.setInterval(() => {
+      void fetchRoster(true);
+    }, POLL_INTERVAL_MS);
+
     return () => {
-      active = false;
+      window.clearInterval(intervalId);
     };
-  }, [open, selectedEventId, scopeLoaded, allowedEventIds]);
+  }, [open, selectedEventId, scopeLoaded, allowedEventIds, fetchRoster]);
 
   const updateField = (
     registrationId: string,
     field: keyof Pick<RosterRow, 'score' | 'roundStatus' | 'remarks'>,
     value: string | number
   ) => {
+    dirtyIdsRef.current.add(registrationId);
     setRows((prev) =>
       prev.map((r) =>
         r.registrationId === registrationId ? { ...r, [field]: value } : r
@@ -216,7 +275,9 @@ export const EventHeadDashboardModal: React.FC<EventHeadDashboardModalProps> = (
     if (error) {
       setStatusMsg(`Save failed for ${row.passCode}: ${error.message}`);
     } else {
+      dirtyIdsRef.current.delete(row.registrationId);
       setStatusMsg(`Saved score & status for ${row.passCode}`);
+      void fetchRoster(true);
     }
     setSavingId(null);
   };
@@ -241,7 +302,7 @@ export const EventHeadDashboardModal: React.FC<EventHeadDashboardModalProps> = (
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 bg-[#101927] border-b border-white/10">
           <div>
             <div className="text-[10px] tracking-[0.22em] text-[#00F0FF] uppercase font-bold">
-              EVENT HEAD EVALUATION PORTAL
+              EVENT HEAD EVALUATION PORTAL · LIVE 0.5S SYNC
             </div>
             <h2 className="font-display text-lg font-black text-white">
               AF2K27 Scoring & Progression
