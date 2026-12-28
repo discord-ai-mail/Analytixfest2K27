@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { FileText, Menu, X } from 'lucide-react';
-import { scrollState } from '../../store/scrollStore';
 import { SYMPOSIUM_CONFIG } from '../../data/af2k27Data';
 import collegeLogo from '../../assets/college.png';
 import festLogo from '../../assets/logo.png';
 import deptLogo from '../../assets/department.png';
 import AuthWidget from '../auth/AuthWidget';
 import { useAuth } from '../../auth/AuthProvider';
+import { supabase } from '../../lib/supabase';
 
 interface ClassifiedHUDProps {
   onOpenRulebook: () => void;
@@ -14,6 +14,8 @@ interface ClassifiedHUDProps {
   onAuthSuccess?: (action: 'signin' | 'signup', email: string) => void;
   onOpenAdminLogs?: () => void;
 }
+
+type AuthInitialMode = 'signin' | 'signup' | 'forgot' | 'recovery';
 
 export const ClassifiedHUD: React.FC<ClassifiedHUDProps> = ({
   onOpenRulebook,
@@ -24,6 +26,7 @@ export const ClassifiedHUD: React.FC<ClassifiedHUDProps> = ({
   const { user, role } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
+  const [authInitialMode, setAuthInitialMode] = useState<AuthInitialMode>('signin');
 
   const userInitial = user?.email?.trim().charAt(0).toUpperCase() || 'U';
 
@@ -38,10 +41,44 @@ export const ClassifiedHUD: React.FC<ClassifiedHUDProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const hasResetParam = url.searchParams.get('reset') === '1';
+    const hasRecoveryHash = window.location.hash.includes('type=recovery');
+
+    if (hasResetParam || hasRecoveryHash) {
+      setAuthInitialMode('recovery');
+      setMenuOpen(false);
+      setAuthOpen(true);
+
+      if (hasResetParam) {
+        url.searchParams.delete('reset');
+        window.history.replaceState({}, '', url.pathname + url.search + url.hash);
+      }
+    }
+
+    const { data: sub } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setAuthInitialMode('recovery');
+        setMenuOpen(false);
+        setAuthOpen(true);
+      }
+    });
+
+    return () => sub.subscription.unsubscribe();
+  }, []);
+
+  const openAuthModal = (mode: AuthInitialMode = 'signin') => {
+    setAuthInitialMode(mode);
+    setMenuOpen(false);
+    setAuthOpen(true);
+  };
+
   return (
     <>
       <AuthWidget
         open={authOpen}
+        initialMode={authInitialMode}
         onClose={() => setAuthOpen(false)}
         onAuthenticated={(action, email) => {
           setAuthOpen(false);
@@ -131,10 +168,7 @@ export const ClassifiedHUD: React.FC<ClassifiedHUDProps> = ({
           {user ? (
             <button
               type="button"
-              onClick={() => {
-                setMenuOpen(false);
-                setAuthOpen(true);
-              }}
+              onClick={() => openAuthModal('signin')}
               title={user.email ?? 'Participant Profile'}
               aria-label="Account profile"
               className="w-9 h-9 rounded-full border border-[#00F0FF] bg-[#00F0FF]/15 text-[#00F0FF] hover:bg-[#00F0FF] hover:text-black font-mono text-sm font-bold flex items-center justify-center transition-colors"
@@ -144,28 +178,25 @@ export const ClassifiedHUD: React.FC<ClassifiedHUDProps> = ({
           ) : (
             <button
               type="button"
-              onClick={() => {
-                setMenuOpen(false);
-                setAuthOpen(true);
-              }}
+              onClick={() => openAuthModal('signin')}
               className="px-4 py-2 border border-[#E71D36] font-mono text-xs tracking-widest text-[#EBE6DC] hover:bg-[#E71D36] transition-colors"
             >
               LOGIN
             </button>
           )}
 
-        {role === 'ADMIN' && (
-  <button
-    type="button"
-    onClick={() => {
-      setMenuOpen(false);
-      onOpenAdminLogs?.();
-    }}
-    className="px-3 py-1.5 border border-[#00F0FF] bg-[#00F0FF]/10 text-[#00F0FF] hover:bg-[#00F0FF] hover:text-black font-mono text-[11px] tracking-widest transition-colors"
-  >
-    ADMIN LOGS
-  </button>
-)}
+          {role === 'ADMIN' && (
+            <button
+              type="button"
+              onClick={() => {
+                setMenuOpen(false);
+                onOpenAdminLogs?.();
+              }}
+              className="px-3 py-1.5 border border-[#00F0FF] bg-[#00F0FF]/10 text-[#00F0FF] hover:bg-[#00F0FF] hover:text-black font-mono text-[11px] tracking-widest transition-colors"
+            >
+              ADMIN LOGS
+            </button>
+          )}
 
           <button
             type="button"
