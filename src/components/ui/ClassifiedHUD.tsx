@@ -14,7 +14,7 @@ interface ClassifiedHUDProps {
   onAuthSuccess?: (action: 'signin' | 'signup', email: string) => void;
   onOpenAdminLogs?: () => void;
 }
-
+//
 type AuthInitialMode = 'signin' | 'signup' | 'forgot' | 'recovery';
 
 export const ClassifiedHUD: React.FC<ClassifiedHUDProps> = ({
