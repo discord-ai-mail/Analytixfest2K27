@@ -208,10 +208,10 @@ export const ParticipantDashboardModal: React.FC<ParticipantDashboardModalProps>
         <div className="flex items-center justify-between gap-3 px-5 py-4 bg-[#101927] border-b border-white/10">
           <div>
             <div className="text-[10px] tracking-[0.22em] text-[#00F0FF] uppercase font-bold">
-              PARTICIPANT PORTAL · LIVE 0.5S SYNC
+              Dashboard
             </div>
             <h2 className="font-display text-lg font-black text-white">
-              My Registrations & Team Status
+              Regsitration Info
             </h2>
           </div>
           <button
