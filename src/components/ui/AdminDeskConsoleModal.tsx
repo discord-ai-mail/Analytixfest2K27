@@ -15,6 +15,7 @@ interface UnifiedRow {
   paymentId?: string;
   passCode: string;
   name: string;
+  email: string;
   college: string;
   department: string;
   events: string;
@@ -40,6 +41,7 @@ export const AdminDeskConsoleModal: React.FC<AdminDeskConsoleModalProps> = ({
 
   // Live On-Spot Form state (no Pass ID needed)
   const [leaderName, setLeaderName] = useState('');
+  const [email, setEmail] = useState('');
   const [collegeName, setCollegeName] = useState('');
   const [departmentName, setDepartmentName] = useState('');
   const [eventId, setEventId] = useState(
@@ -66,7 +68,7 @@ export const AdminDeskConsoleModal: React.FC<AdminDeskConsoleModalProps> = ({
           department_name,
           created_at,
           event_entries ( event_id ),
-          registration_participants ( full_name ),
+          registration_participants ( full_name, email ),
           payments ( id, status, amount )
         `)
         .order('created_at', { ascending: false }),
@@ -88,9 +90,10 @@ export const AdminDeskConsoleModal: React.FC<AdminDeskConsoleModalProps> = ({
     }
 
     const onlineRows: UnifiedRow[] = (onlineRes.data ?? []).map((r: any) => {
-      const people: string[] = (r.registration_participants ?? []).map(
-        (p: { full_name: string }) => p.full_name
-      );
+      const participants: { full_name: string; email?: string | null }[] =
+        r.registration_participants ?? [];
+      const people: string[] = participants.map((p) => p.full_name);
+      const leaderEmail: string = participants[0]?.email ?? '—';
       const eventNames: string = (r.event_entries ?? [])
         .map((ee: { event_id: string }) => {
           const meta = SYMPOSIUM_CONFIG.events.find((e) => e.id === ee.event_id);
@@ -105,6 +108,7 @@ export const AdminDeskConsoleModal: React.FC<AdminDeskConsoleModalProps> = ({
         paymentId: pay?.id,
         passCode: r.registration_code ?? '—',
         name: people[0] ?? '—',
+        email: leaderEmail || '—',
         college: r.college_name ?? '—',
         department: r.department_name ?? '—',
         events: eventNames || '—',
@@ -123,8 +127,9 @@ export const AdminDeskConsoleModal: React.FC<AdminDeskConsoleModalProps> = ({
       return {
         source: 'ONSPOT',
         id: o.id,
-        passCode: 'ON-SPOT',
+        passCode: o.source_ref?.startsWith('sheet-') ? 'GFORM' : 'ON-SPOT',
         name: o.leader_name,
+        email: o.email ?? '—',
         college: o.college_name,
         department: o.department_name,
         events: meta?.title ?? o.event_id,
@@ -159,6 +164,7 @@ export const AdminDeskConsoleModal: React.FC<AdminDeskConsoleModalProps> = ({
 
     const { error } = await supabase.from('onspot_registrations').insert({
       leader_name: leaderName.trim(),
+      email: email.trim().toLowerCase() || null,
       college_name: collegeName.trim(),
       department_name: departmentName.trim(),
       event_id: eventId,
@@ -175,6 +181,7 @@ export const AdminDeskConsoleModal: React.FC<AdminDeskConsoleModalProps> = ({
     } else {
       setStatusMsg(`Added live on-spot entry for ${leaderName.trim()}.`);
       setLeaderName('');
+      setEmail('');
       setTeamMembers('');
       await fetchAll();
     }
@@ -244,6 +251,7 @@ export const AdminDeskConsoleModal: React.FC<AdminDeskConsoleModalProps> = ({
       if (!q) return true;
       return (
         r.name.toLowerCase().includes(q) ||
+        r.email.toLowerCase().includes(q) ||
         r.college.toLowerCase().includes(q) ||
         r.department.toLowerCase().includes(q) ||
         r.events.toLowerCase().includes(q) ||
@@ -258,6 +266,7 @@ export const AdminDeskConsoleModal: React.FC<AdminDeskConsoleModalProps> = ({
       'Source',
       'Pass ID',
       'Name',
+      'Email',
       'College',
       'Department',
       'Event(s)',
@@ -279,6 +288,7 @@ export const AdminDeskConsoleModal: React.FC<AdminDeskConsoleModalProps> = ({
           r.source,
           r.passCode,
           r.name,
+          r.email === '—' ? '' : r.email,
           r.college,
           r.department,
           r.events,
@@ -358,6 +368,13 @@ export const AdminDeskConsoleModal: React.FC<AdminDeskConsoleModalProps> = ({
             className="bg-[#0A101A] border border-white/20 px-2.5 py-1.5 rounded text-white focus:border-[#00F0FF] outline-none"
           />
           <input
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="Email (optional)"
+            className="bg-[#0A101A] border border-white/20 px-2.5 py-1.5 rounded text-white focus:border-[#00F0FF] outline-none"
+          />
+          <input
             type="text"
             value={collegeName}
             onChange={(e) => setCollegeName(e.target.value)}
@@ -413,7 +430,7 @@ export const AdminDeskConsoleModal: React.FC<AdminDeskConsoleModalProps> = ({
                 : 'Solo (auto-uses name)'
             }
             disabled={participationType === 'SOLO'}
-            className="sm:col-span-2 bg-[#0A101A] border border-white/20 px-2.5 py-1.5 rounded text-white focus:border-[#00F0FF] outline-none disabled:opacity-40"
+            className="bg-[#0A101A] border border-white/20 px-2.5 py-1.5 rounded text-white focus:border-[#00F0FF] outline-none disabled:opacity-40"
           />
           <input
             type="number"
@@ -463,8 +480,8 @@ export const AdminDeskConsoleModal: React.FC<AdminDeskConsoleModalProps> = ({
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search name, college, dept, event..."
-            className="bg-[#0A101A] border border-white/20 px-3 py-1.5 rounded text-xs text-white focus:border-[#00F0FF] outline-none w-64"
+            placeholder="Search name, email, college, dept, event..."
+            className="bg-[#0A101A] border border-white/20 px-3 py-1.5 rounded text-xs text-white focus:border-[#00F0FF] outline-none w-72"
           />
         </div>
 
@@ -485,11 +502,12 @@ export const AdminDeskConsoleModal: React.FC<AdminDeskConsoleModalProps> = ({
               No matching records found.
             </div>
           ) : (
-            <table className="w-full text-left border-collapse min-w-[980px]">
+            <table className="w-full text-left border-collapse min-w-[1040px]">
               <thead>
                 <tr className="border-b border-white/15 text-[10px] uppercase text-[#9AA5B4]">
                   <th className="py-2 pr-3">Source</th>
                   <th className="py-2 pr-3">Name & Members</th>
+                  <th className="py-2 pr-3">Email</th>
                   <th className="py-2 pr-3">College / Dept</th>
                   <th className="py-2 pr-3">Event(s)</th>
                   <th className="py-2 pr-3">Type</th>
@@ -504,12 +522,14 @@ export const AdminDeskConsoleModal: React.FC<AdminDeskConsoleModalProps> = ({
                     <td className="py-2.5 pr-3 whitespace-nowrap">
                       <span
                         className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                          r.source === 'ONSPOT'
+                          r.passCode === 'GFORM'
+                            ? 'bg-emerald-500/20 text-emerald-300'
+                            : r.source === 'ONSPOT'
                             ? 'bg-purple-500/20 text-purple-300'
                             : 'bg-sky-500/20 text-sky-300'
                         }`}
                       >
-                        {r.source === 'ONSPOT' ? 'ON-SPOT' : r.passCode}
+                        {r.source === 'ONSPOT' ? r.passCode : r.passCode}
                       </span>
                     </td>
                     <td className="py-2.5 pr-3">
@@ -517,6 +537,9 @@ export const AdminDeskConsoleModal: React.FC<AdminDeskConsoleModalProps> = ({
                       {r.type === 'TEAM' && (
                         <div className="text-[10px] text-[#9AA5B4]">{r.members}</div>
                       )}
+                    </td>
+                    <td className="py-2.5 pr-3 text-[#9AA5B4] whitespace-nowrap">
+                      {r.email}
                     </td>
                     <td className="py-2.5 pr-3">
                       <div className="text-white">{r.college}</div>
